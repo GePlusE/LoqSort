@@ -9,6 +9,21 @@ enum SelfTest {
         }
         expect(model.fixture && model.ready, "Fixture engine initialized")
         expect(model.state.queue.count == 3 && model.selection == "a", "Review queue and selection")
+        model.status = "Building local reference"
+        model.scanProgress = .init(checked: 819, total: 1_000)
+        expect(
+            model.progressText
+                == "Building local reference: \(819.formatted()) of \(1_000.formatted()) documents",
+            "Reference progress count is rendered once")
+        expect(
+            model.compactStatusText
+                == "Building local reference: \(819.formatted())/\(1_000.formatted())",
+            "Compact menu progress count is rendered once")
+        model.scanProgress = nil
+        model.status = "Ready"
+        expect(
+            model.progressText == "Ready" && model.compactStatusText == "Ready",
+            "Idle labels omit progress")
         do {
             expect(model.state.queue[0].suggestions?.count == 3, "Local folder suggestions decode")
             model.selectAdjacent(1)

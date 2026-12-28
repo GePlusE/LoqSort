@@ -27,3 +27,7 @@ These regression checks are not a claim of accuracy on personal documents, or re
 - UI-only build: the signed Python engine and PDF reader were byte-identical to the tested iCloud-release build. No processing or storage logic changed.
 - 53 fixture self-tests passed, including regular macOS activation, actual key-window focus and the LoqSort menu, minimizing/restoring, closing back to accessory mode without quitting, and reopening as a regular app. Third-party AltTab preferences remain outside the application's control.
 - The installed app was registered at the original path and observed launching with regular activation when its window opened.
+
+## Single progress counter (2026-12-28)
+
+- 56 app fixture checks passed, including full and compact progress formatting and idle reset. Settings busy snapshots in light/dark show exactly one count and the actual operation name; targeted grid/layout checks passed. The original signed engine and reader are byte-identical to the previous install.

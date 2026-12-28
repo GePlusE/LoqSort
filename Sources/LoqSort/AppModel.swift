@@ -22,6 +22,17 @@ import UserNotifications
     var archiveCountedAt: Date?
     var countingArchive = false
     var scanProgress: ScanProgress?
+    // Keep the operation name separate from its measured progress. All
+    // surfaces format the same count once, with a shorter version for menus.
+    var progressText: String {
+        guard let progress = scanProgress, progress.total > 0 else { return status }
+        return
+            "\(status): \(progress.checked.formatted()) of \(progress.total.formatted()) documents"
+    }
+    var compactStatusText: String {
+        guard let progress = scanProgress, progress.total > 0 else { return status }
+        return "\(status): \(progress.checked.formatted())/\(progress.total.formatted())"
+    }
     var lastScanSummary: String?
     @ObservationIgnored private var operationID: UUID?
     var issue: String?
@@ -63,9 +74,8 @@ import UserNotifications
                         })
                             ?? true
                     else { return }
+                    self.status = command == "scan" ? "Checking Inbox" : "Building local reference"
                     self.scanProgress = update
-                    self.status =
-                        "\(command == "scan" ? "Checking Inbox" : "Building local reference"): \(update.checked)/\(update.total)"
                 }
             },
             progress: { [weak self] _ in

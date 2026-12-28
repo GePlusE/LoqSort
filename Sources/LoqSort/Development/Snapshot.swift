@@ -9,10 +9,13 @@ enum Snapshot {
             try FileManager.default.createDirectory(
                 atPath: directory, withIntermediateDirectories: true)
         } catch { exit(1) }
+        let selected = ProcessInfo.processInfo.environment["APP_SNAPSHOT_PAGES"].map {
+            Set($0.split(separator: ",").map(String.init))
+        }
         for mode in ["light", "dark"] {
             NSApp.appearance = NSAppearance(named: mode == "light" ? .aqua : .darkAqua)
             window.appearance = NSApp.appearance
-            for page in Page.allCases {
+            for page in Page.allCases where selected?.contains(page.rawValue) != false {
                 model.page = page
                 try? await Task.sleep(for: .milliseconds(450))
                 await capture(to: "\(directory)/\(page.rawValue)-\(mode).png", window: window)
@@ -31,8 +34,8 @@ enum Snapshot {
                 }
                 if page == .settings {
                     model.busy = true
-                    model.scanProgress = ScanProgress(checked: 47, total: 120)
-                    model.status = "Checking Inbox: 47/120"
+                    model.scanProgress = ScanProgress(checked: 819, total: 1_000)
+                    model.status = "Building local reference"
                     try? await Task.sleep(for: .milliseconds(300))
                     await capture(to: "\(directory)/settings-busy-\(mode).png", window: window)
                     model.busy = false
@@ -57,6 +60,7 @@ enum Snapshot {
                     try? await Task.sleep(for: .milliseconds(400))
                 }
             }
+            if selected != nil { continue }
             model.snapshotOnboardingStep = .welcome
             model.state.config.enabled = false
             for step in SetupStep.allCases {
@@ -68,6 +72,10 @@ enum Snapshot {
             }
             model.snapshotOnboardingStep = nil
             model.state.config.enabled = true
+        }
+        if selected != nil {
+            NSApp.terminate(nil)
+            return
         }
         NSApp.appearance = NSAppearance(named: .aqua)
         window.appearance = NSApp.appearance

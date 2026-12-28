@@ -39,9 +39,7 @@ struct ContentView: View {
                             ProgressView(
                                 value: Double(progress.checked), total: Double(progress.total)
                             ) {
-                                Text(
-                                    "Checking Inbox: \(progress.checked) of \(progress.total) documents"
-                                )
+                                Text(model.progressText)
                             }.padding(.horizontal, 24).padding(.vertical, 8)
                             Divider()
                         } else if model.page == .review, !model.busy,
@@ -122,7 +120,8 @@ struct ContentView: View {
                 Image(systemName: model.state.config.dryRun ? "eye" : "tray.and.arrow.down")
                 Text(
                     model.busy
-                        ? model.status : model.state.config.dryRun ? "Dry run" : "Watching Inbox"
+                        ? model.compactStatusText
+                        : model.state.config.dryRun ? "Dry run" : "Watching Inbox"
                 )
                 .lineLimit(2)
             }.font(.callout).foregroundStyle(.secondary).padding(16)

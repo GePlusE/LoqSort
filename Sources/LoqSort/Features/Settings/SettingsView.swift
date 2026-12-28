@@ -36,9 +36,7 @@ struct PreferencesView: View {
                     if let progress = model.scanProgress, progress.total > 0 {
                         ProgressView(value: Double(progress.checked), total: Double(progress.total))
                         {
-                            Text(
-                                "\(model.status) · \(progress.checked) of \(progress.total) documents"
-                            )
+                            Text(model.progressText)
                         }
                     } else {
                         ProgressView(model.status)

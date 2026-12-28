@@ -34,7 +34,7 @@ struct MenuContent: View {
         if model.state.config.enabled {
             Text(
                 model.busy
-                    ? model.status
+                    ? model.compactStatusText
                     : model.state.config.dryRun
                         ? "\(AppIdentity.name) · Dry run" : "\(AppIdentity.name) · Watching Inbox")
             Button("Review Queue (\(model.state.queue.count))") { show(.review) }
