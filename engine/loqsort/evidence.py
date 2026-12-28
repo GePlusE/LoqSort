@@ -278,13 +278,18 @@ def evaluate(
     )
 
 
-def output_name(plan, suffix):
-    values = [
-        iso(plan["date"]),
-        field(plan["kind"], 32),
-        field(plan["sender"]),
-        field(plan["description"], 54),
-    ]
+def output_name(plan, suffix, *, description_optional=False):
+    values = [iso(plan["date"]), field(plan["kind"], 32), field(plan["sender"])]
     if not all(values):
-        raise Problem("Enter a valid date, type, sender and short description.")
-    return "_".join(values) + suffix.lower()
+        raise Problem("Enter a valid date, type and sender.")
+    raw = plan.get("description", "")
+    if description_optional and isinstance(raw, str) and not raw.strip():
+        return "_".join(values) + suffix.lower()
+    subject = field(raw, 54)
+    if not subject:
+        raise Problem(
+            "Enter a valid short description or leave it empty."
+            if description_optional
+            else "Enter a valid date, type, sender and short description."
+        )
+    return "_".join([*values, subject]) + suffix.lower()

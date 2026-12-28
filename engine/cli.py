@@ -30,6 +30,8 @@ def _dispatch(store, command, req):
         return store.state()
     if command == "configure":
         store.configure(req)
+    elif command == "history-location":
+        return store.history_location(req.get("id"))
     elif command == "archive-statistics":
         if req.get("confirmed") is not True:
             raise Problem("Confirm counting the local archive first.")

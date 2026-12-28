@@ -60,7 +60,7 @@ def extract(data, suffix):
     raise Problem("PDFKit or Vision could not read this PDF.")
 
 
-def filing_name(plan, path):
+def filing_name(plan, path, *, manual=False):
     if plan.get("keepOriginalName") is True:
         # Exact source basename; never concatenate a supplied name or silently
         # append a collision suffix in an original-name filing.
@@ -68,14 +68,14 @@ def filing_name(plan, path):
         if not name or name.startswith(".") or path.suffix.lower() not in EXTENSIONS:
             raise Problem("The original filename is not eligible for filing.")
         return name
-    return output_name(plan, path.suffix)
+    return output_name(plan, path.suffix, description_optional=manual)
 
 
-def destination(store, plan, path):
+def destination(store, plan, path, *, manual=False):
     target = plan["folder"]
     if target not in store.folders():
         raise Problem("Choose an existing first-level archive folder.")
-    name = filing_name(plan, path)
+    name = filing_name(plan, path, manual=manual)
     suffix = path.suffix
     folder = Path(store.config["archive"]) / target
     with directory(folder) as fd:
@@ -93,6 +93,7 @@ def destination(store, plan, path):
 
 
 def file_plan(store, path, stamp, plan, binding, learn_text=None, feedback=None):
+    manual = feedback is not None
     if plan.get("createFolder"):
         # Only a proposal bound to an absent, valid filename prefix can create a folder.
         root = Path(store.config["archive"])
@@ -103,7 +104,7 @@ def file_plan(store, path, stamp, plan, binding, learn_text=None, feedback=None)
         prefix, target, create = prefix_route(path.name, [], store.config["prefixSeparator"], True)
         if not prefix or not create or target != plan["folder"]:
             raise Problem("The new folder must match the filename prefix exactly.")
-        name = filing_name(plan, path)
+        name = filing_name(plan, path, manual=manual)
         expected = binding["target"][len("create:") :]
         identity_new = verified_new_folder(
             path,
@@ -141,7 +142,7 @@ def file_plan(store, path, stamp, plan, binding, learn_text=None, feedback=None)
             "",
             "Created the first-level prefix folder for filing.",
         )
-    dest = destination(store, plan, path)
+    dest = destination(store, plan, path, manual=manual)
     learning = None
     if learn_text is not None and not store.config["dryRun"]:
         learning = store.review_index.payload(
@@ -154,7 +155,6 @@ def file_plan(store, path, stamp, plan, binding, learn_text=None, feedback=None)
             raise Problem(
                 "This document has no readable terms to learn. File without learning instead."
             )
-    manual = feedback is not None
     feedback = feedback if manual else statistics.automatic(plan)
     store.move(
         store.source_id(path),
@@ -213,9 +213,12 @@ def approve(store, req):
         previous.get("createFolder") and previous["folder"] == plan["folder"]
     )
     if not plan["createFolder"]:
-        dest = destination(store, plan, path)
+        dest = destination(store, plan, path, manual=True)
         if previous["folder"] != plan["folder"] or not binding["target"]:
             binding["target"] = folder_id(dest.parent)
+    else:
+        # Validate before creating a new folder or normalizing the optional subject.
+        filing_name(plan, path, manual=True)
     if content_digest(path, row["stamp"]) != binding["digest"]:
         raise Problem(CHANGED)
     from .evidence import field

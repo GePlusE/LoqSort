@@ -2,7 +2,7 @@
 
 ## Current milestone: supervised personal beta
 
-The menu bar app, onboarding, manual review, local model selection, reference-based folder suggestions, explicit prefix routing, original-filename handling, history, Undo and statistics are implemented. The indigo application identity and monochrome menu-bar mark are now implemented. GPL-3.0-only has been selected for the project source. The [licensing review](LICENSING.md) separates source publication from public binary distribution.
+The menu bar app, onboarding, manual review, local model selection, reference-based folder suggestions, explicit prefix routing, original-filename handling, searchable history, Finder reveal, Undo and statistics are implemented. The indigo application identity and monochrome menu-bar mark are now implemented. GPL-3.0-only has been selected for the project source. The [licensing review](LICENSING.md) separates source publication from public binary distribution.
 
 ## Release gates
 

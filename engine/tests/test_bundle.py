@@ -328,3 +328,55 @@ def test_frozen_icloud_preferences_require_review(tmp_path):
     assert result["allowSyncedInbox"] and not result["allowSyncedArchive"]
     assert result["reviewOnly"] and result["dryRun"]
     assert cli("state", {})["config"] == result
+
+
+def test_frozen_history_locate_and_refile(tmp_path):
+    """Use a synthetic journal, then operate through the actual packaged CLI."""
+    from conftest import PROPOSAL
+    from loqsort.storage import Store
+    from loqsort.workflow import scan
+
+    root = tmp_path / "Archive"
+    inbox = tmp_path / "Inbox"
+    (root / "Telekom").mkdir(parents=True)
+    (root / "AOK").mkdir()
+    inbox.mkdir()
+    source = inbox / "Telekom__Fixture.docx"
+    content = office_bytes()
+    source.write_bytes(content)
+    old = time.time() - 10
+    os.utime(source, (old, old))
+    home = tmp_path / "history-state"
+    store = Store(home)
+    try:
+        store.configure(
+            dict(archive=str(root), inbox=str(inbox), enabled=True, dryRun=False, reviewOnly=False)
+        )
+        assert scan(store, False, lambda _: None, lambda *_: PROPOSAL)["filed"] == 1
+    finally:
+        store.close()
+
+    binary = Path(APP).resolve() / "Contents/MacOS/loqsort-engine"
+
+    def cli(cmd, req, success=True):
+        p = subprocess.run(
+            [binary, cmd],
+            input=json.dumps(req).encode(),
+            capture_output=True,
+            env={**os.environ, "LOQSORT_HOME": str(home)},
+            timeout=60,
+        )
+        frame = json.loads(p.stdout.splitlines()[-1])
+        assert frame["ok"] is success and (p.returncode == 0) is success
+        return frame.get("data") if success else frame["error"]
+
+    event = next(e for e in cli("state", {})["history"] if e["canUndo"])
+    dest = next((root / "Telekom").iterdir())
+    assert event["searchKeys"] == [source.name, dest.name, "Telekom"]
+    assert cli("history-location", {"id": event["id"]})["path"] == str(dest)
+    restored = cli("undo", {"id": event["id"]})
+    assert "not a verified" in cli("history-location", {"id": event["id"]}, False)
+    item = next(i for i in restored["queue"] if i["state"] == "restored")
+    cli("approve", {**item, "folder": "AOK", "description": "", "keepOriginalName": False})
+    assert (root / "AOK" / "2026-11-17_Rechnung_Deutsche Telekom.docx").read_bytes() == content
+    assert not list((root / "Telekom").iterdir())

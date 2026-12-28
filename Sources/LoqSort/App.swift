@@ -65,7 +65,11 @@ final class Delegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         Task {
             await model.start()
             if CommandLine.arguments.contains("--selftest") {
-                await testWindowActivation()
+                // A concurrent personal beta must not compete for foreground focus.
+                // Default self-tests still exercise the complete window lifecycle.
+                if !CommandLine.arguments.contains("--skip-window-activation-test") {
+                    await testWindowActivation()
+                }
                 await SelfTest.run(model)
                 return
             }
@@ -177,6 +181,8 @@ final class Delegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         add(edit, "Copy", #selector(NSText.copy(_:)), "c")
         add(edit, "Paste", #selector(NSText.paste(_:)), "v")
         add(edit, "Select All", #selector(NSText.selectAll(_:)), "a")
+        edit.addItem(.separator())
+        add(edit, "Find in History…", #selector(findInHistory), "f", target: self)
         let windows = section("Window")
         add(windows, "Minimize", #selector(NSWindow.performMiniaturize(_:)), "m")
         add(windows, "Zoom", #selector(NSWindow.performZoom(_:)))
@@ -190,6 +196,10 @@ final class Delegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     @objc private func openSettings() { show(.settings) }
+    @objc private func findInHistory() {
+        show(.history)
+        model.historySearchRequested = true
+    }
 
     private func testWindowActivation() async {
         func expect(_ condition: Bool, _ label: String) {

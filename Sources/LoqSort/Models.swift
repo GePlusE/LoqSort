@@ -62,13 +62,39 @@ struct ReviewItem: Codable, Identifiable, Hashable {
     var sender, kind, date, description, folder: String
     let confidence: Double
     let evidence: [String]
+
+    var manualFilename: String? {
+        let values = [date, kind, sender]
+        guard values.allSatisfy({ !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty })
+        else { return nil }
+        let subject = description.trimmingCharacters(in: .whitespacesAndNewlines)
+        let components = subject.isEmpty ? values : values + [subject]
+        return components.joined(separator: "_") + "."
+            + URL(fileURLWithPath: path).pathExtension.lowercased()
+    }
 }
 struct AuditEvent: Codable, Identifiable {
     let id: Int
     let at, action, name, detail: String
     var phase: String
     var canUndo: Bool
+    var itemID: String? = nil
+    var destinationFolder: String? = nil
+    var searchKeys: [String]? = nil
+
+    func matches(_ query: String) -> Bool {
+        let terms = query.split(whereSeparator: \.isWhitespace)
+        let fields = [name, detail, action, destinationFolder ?? ""] + (searchKeys ?? [])
+        return terms.allSatisfy { term in
+            fields.contains {
+                $0.range(
+                    of: String(term), options: [.caseInsensitive, .diacriticInsensitive]
+                ) != nil
+            }
+        }
+    }
 }
+struct HistoryLocation: Codable { let path: String }
 struct EngineState: Codable {
     var config = FilingConfig()
     var queue: [ReviewItem] = []

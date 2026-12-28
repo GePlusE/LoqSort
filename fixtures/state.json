@@ -10,6 +10,6 @@
   "history":[
     {"id":3,"at":"2026-11-27T13:15:00+00:00","action":"Needs review","name":"Scan November.pdf","detail":"Confirm the issuer in the letterhead.","phase":"complete","canUndo":false},
     {"id":2,"at":"2026-11-27T13:14:00+00:00","action":"Dry run","name":"Beitragsbescheid.docx","detail":"AOK/2026-11-20_Bescheid_AOK_Beitrag.docx","phase":"complete","canUndo":false},
-    {"id":1,"at":"2026-11-26T10:30:00+00:00","action":"Filed","name":"Rechnung.pdf","detail":"2026-11-10_Rechnung_Telekom_Internet.pdf","phase":"complete","canUndo":true}
+    {"id":1,"at":"2026-11-26T10:30:00+00:00","action":"Filed","name":"Rechnung.pdf","detail":"2026-11-10_Rechnung_Telekom_Internet.pdf","phase":"complete","canUndo":true,"itemID":"earlier","destinationFolder":"Telekom","searchKeys":["Rechnung.pdf","2026-11-10_Rechnung_Telekom_Internet.pdf","Telekom"]}
   ]
 }

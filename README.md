@@ -6,7 +6,7 @@ LoqSort is a local-first macOS menu bar utility that helps you organize document
 
 ## Screenshots
 
-**Review before filing.** Inspect document thumbnails, proposed metadata and destination folders; correct the suggestion or keep the original filename.
+**Review before filing.** Inspect document thumbnails, proposed metadata and destination folders; correct the suggestion or keep the original filename. A manually confirmed filename can omit the description.
 
 ![LoqSort Review Queue in light mode, showing document thumbnails and destination suggestions](docs/screenshots/review.png)
 
@@ -34,7 +34,7 @@ The onboarding flow explains what stays on the Mac and guides you through select
 - Suggests document metadata with a locally installed Ollama GGUF model.
 - Suggests existing archive destinations using a local classifier and explicitly approved examples. Corrections can contribute to future suggestions.
 - Offers a configurable filename prefix, such as `Insurance__Document.pdf`, to explicitly choose a destination. New first-level folders are opt-in.
-- Provides document previews, manual review, original-filename filing, an audit history and Undo.
+- Provides document previews, manual review, original-filename filing, a searchable audit history, Show in Finder and Undo.
 - Shows local filing feedback and an on-demand archive inventory.
 - Uses an indigo accent and custom archive icon; Settings can follow the system accent instead.
 
@@ -70,7 +70,7 @@ The signed local build is written to `dist/LoqSort.app`. No files are installed 
 1. Choose a local Inbox and an existing archive, then choose a local model. If you already use iCloud Drive, explicitly allow it per folder; only downloaded files are processed, Apple sync remains separate, and manual review is required. Set up Ollama and download weights only if you approve the explicit installation action.
 2. Optionally build a local reference from a manually curated archive. This is separate from folder setup and requires your confirmation.
 3. Keep **Dry run** and **Require manual review** enabled. Add copies of documents to the Inbox, run **Check Inbox**, and inspect suggested destinations and names in Review Queue.
-4. When ready to actually file copies, turn off Dry run while leaving manual review enabled. Approve each document, optionally using **File & Learn**. **History → Undo** restores the original filename and location when the archived file has not changed.
+4. When ready to actually file copies, turn off Dry run while leaving manual review enabled. Approve each document, optionally using **File & Learn**. **History** searches original and archived filenames and archive folders. **Show in Finder** identifies an unchanged filed document; **Undo & Review** restores its original location and opens it for a new filing decision. The file is not moved again until explicitly confirmed.
 5. Open **Statistics** to see completed moves and review feedback; select **Count Archive** to count visible files and folders without opening their contents.
 
 ## Development

@@ -19,6 +19,19 @@ enum Snapshot {
                 model.page = page
                 try? await Task.sleep(for: .milliseconds(450))
                 await capture(to: "\(directory)/\(page.rawValue)-\(mode).png", window: window)
+                if page == .history {
+                    let dryRun = model.state.config.dryRun
+                    model.state.config.dryRun = false
+                    model.historyQuery = "Telekom"
+                    try? await Task.sleep(for: .milliseconds(300))
+                    await capture(to: "\(directory)/history-search-\(mode).png", window: window)
+                    model.historyQuery = "no matching fixture"
+                    try? await Task.sleep(for: .milliseconds(300))
+                    await capture(
+                        to: "\(directory)/history-empty-search-\(mode).png", window: window)
+                    model.historyQuery = ""
+                    model.state.config.dryRun = dryRun
+                }
                 if page == .statistics {
                     model.countArchive()
                     while model.busy { try? await Task.sleep(for: .milliseconds(40)) }

@@ -24,7 +24,32 @@ enum SelfTest {
         expect(
             model.progressText == "Ready" && model.compactStatusText == "Ready",
             "Idle labels omit progress")
+        var optionalSubject = model.state.queue[0]
+        optionalSubject.description = ""
+        expect(
+            optionalSubject.manualFilename == "2026-11-17_Rechnung_Deutsche Telekom.pdf",
+            "Empty manual description omits the filename component")
+        optionalSubject.sender = ""
+        expect(optionalSubject.manualFilename == nil, "Sender remains required for renaming")
+        let history = model.state.history
+        expect(
+            history.filter { $0.matches("  TELEKOM internet ") }.map(\.id) == [1],
+            "History search matches original and archived names and folder")
+        expect(
+            history.filter { $0.matches("ReCHnUnG.PDF") }.map(\.id) == [1],
+            "History search is case insensitive")
+        expect(
+            history.filter { $0.matches("not-present") }.isEmpty,
+            "History search has a no-results state")
+        expect(
+            history.filter { $0.matches(" ") }.count == history.count,
+            "Clearing history search shows every entry")
         do {
+            if let event = history.first(where: \.canUndo) {
+                model.reveal(event)
+                while model.busy { try await Task.sleep(for: .milliseconds(20)) }
+                expect(model.issue == nil, "Explicit history reveal contract")
+            }
             expect(model.state.queue[0].suggestions?.count == 3, "Local folder suggestions decode")
             model.selectAdjacent(1)
             expect(model.selection == "b", "Next document keyboard action")
@@ -134,12 +159,16 @@ enum SelfTest {
             expect(
                 model.state.queue.count == 2 && !model.state.config.dryRun, "Filing through review")
             if let event = model.state.history.first(where: \.canUndo) {
-                model.undo(event)
+                model.page = .history
+                model.undo(event, reviewAfterUndo: true)
                 while model.busy { try await Task.sleep(for: .milliseconds(20)) }
                 expect(
                     model.state.queue.contains { $0.id == preview.id && $0.state == "restored" }
                         && model.state.history.first?.action == "Undo",
                     "Undo restores the document and retains history")
+                expect(
+                    model.page == .review && model.selection == preview.id,
+                    "Undo & Review opens the restored document")
             }
             var setup = model.state.config
             setup.enabled = false

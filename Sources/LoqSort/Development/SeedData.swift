@@ -35,6 +35,12 @@ final class FixtureEngine {
             state.config = try JSONDecoder().decode(
                 FilingConfig.self, from: JSONSerialization.data(withJSONObject: input))
         case "health", "setup-check": return checks
+        case "history-location":
+            guard let id = input["id"] as? Int,
+                state.history.contains(where: { $0.id == id && $0.canUndo })
+            else { throw EngineFailure("Unknown fixture filing.") }
+            return try JSONEncoder().encode(
+                HistoryLocation(path: "/fixtures/Archive/Telekom/Rechnung.pdf"))
         case "archive-statistics":
             guard input["confirmed"] as? Bool == true else {
                 throw EngineFailure("Confirm counting first.")
@@ -80,7 +86,10 @@ final class FixtureEngine {
                     id: next, at: "2026-11-27T14:00:00Z",
                     action: state.config.dryRun ? "Dry run" : "Filed", name: item.name,
                     detail: item.folder,
-                    phase: "complete", canUndo: !state.config.dryRun), at: 0)
+                    phase: "complete", canUndo: !state.config.dryRun,
+                    itemID: state.config.dryRun ? nil : item.id,
+                    destinationFolder: state.config.dryRun ? nil : item.folder,
+                    searchKeys: state.config.dryRun ? nil : [item.name, item.folder]), at: 0)
         case "undo":
             guard let id = input["id"] as? Int, var item = filedItems[id],
                 let index = state.history.firstIndex(where: { $0.id == id && $0.canUndo })

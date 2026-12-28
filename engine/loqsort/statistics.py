@@ -54,7 +54,7 @@ def decision(previous, plan, suffix):
     else:
         try:
             old = output_name(previous, suffix)
-            new = output_name(plan, suffix)
+            new = output_name(plan, suffix, description_optional=True)
             name = "accepted" if old == new else "corrected"
         except Problem:
             name = "none"

@@ -8,6 +8,8 @@ import UserNotifications
     @ObservationIgnored static let shared = AppModel()
     var state = EngineState()
     var page: Page = .review
+    var historyQuery = ""
+    var historySearchRequested = false
     var selection: String?
     var previewItem: ReviewItem?
     var checks: [Check] = []
@@ -238,10 +240,28 @@ import UserNotifications
             try await self.refresh()
         }
     }
-    func undo(_ event: AuditEvent) {
+    func reveal(_ event: AuditEvent) {
+        run("Locating filed document…") {
+            let location = try JSONDecoder().decode(
+                HistoryLocation.self, from: await self.request("history-location", ["id": event.id])
+            )
+            // Finder sees the verified local location only on explicit user action.
+            guard !self.fixture else { return }
+            NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: location.path)])
+        }
+    }
+    func undo(_ event: AuditEvent, reviewAfterUndo: Bool = false) {
         run("Restoring document…") {
             _ = try await self.request("undo", ["id": event.id])
             try await self.refresh()
+            if reviewAfterUndo, !self.state.config.dryRun,
+                let restored = self.state.queue.first(where: {
+                    $0.id == event.itemID && $0.state == "restored"
+                })
+            {
+                self.page = .review
+                self.selection = restored.id
+            }
         }
     }
     func countArchive() {

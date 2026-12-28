@@ -108,10 +108,7 @@ private struct ReviewDetail: View {
     }
     var proposed: String {
         if keepOriginalName { return URL(fileURLWithPath: item.path).lastPathComponent }
-        let values = [item.date, item.kind, item.sender, item.description]
-        guard !values.contains("") else { return "Complete the fields to preview the filename." }
-        return values.joined(separator: "_") + "."
-            + URL(fileURLWithPath: item.path).pathExtension.lowercased()
+        return item.manualFilename ?? "Complete the required fields to preview the filename."
     }
     var body: some View {
         VStack(spacing: 0) {
@@ -216,7 +213,7 @@ private struct ReviewDetail: View {
                         input("Document date", "YYYY-MM-DD", $item.date)
                         input("Type", "Rechnung", $item.kind)
                         input("Sender", "Organization", $item.sender)
-                        input("Description", "Short subject", $item.description)
+                        input("Description (optional)", "Short subject", $item.description)
                         GridRow {
                             Text("Archive folder").foregroundStyle(.secondary)
                             Picker("Archive folder", selection: $item.folder) {
@@ -285,9 +282,7 @@ private struct ReviewDetail: View {
                             model.busy || item.proposal?.isEmpty != false
                                 || (item.duplicate == true && !confirmDuplicate)
                                 || item.folder.isEmpty
-                                || (!keepOriginalName
-                                    && [item.date, item.kind, item.sender, item.description]
-                                        .contains(""))
+                                || (!keepOriginalName && item.manualFilename == nil)
                         )
                 }
             }.padding(20).frame(maxWidth: .infinity, alignment: .leading)

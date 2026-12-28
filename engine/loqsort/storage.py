@@ -459,6 +459,52 @@ class Store:
         parents = row["dstdir"] or folder_id(src.parent), row["srcdir"] or folder_id(dst.parent)
         self.move(row["item"], src, dst, row["stamp"], row["digest"], parents, undo=event)
 
+    def history_record(self, row):
+        event = dict(
+            id=row["id"],
+            at=row["at"],
+            action=row["action"],
+            name=row["name"],
+            detail=row["detail"],
+            phase=row["phase"],
+            canUndo=bool(row["digest"]) and row["phase"] == "complete" and row["action"] == "Filed",
+        )
+        if row["action"] == "Filed" and row["src"] and row["dst"]:
+            try:
+                source, destination = (Path(self.loc.open(row[k])) for k in ("src", "dst"))
+            except (Problem, ValueError, TypeError):
+                return event
+            # Existing encrypted locators are opened only in the local process.
+            # Exact names support local search; displayed audit labels remain masked.
+            event.update(
+                itemID=row["item"],
+                destinationFolder=mask(destination.parent.name),
+                searchKeys=[source.name, destination.name, destination.parent.name],
+            )
+        return event
+
+    def history_location(self, event):
+        if type(event) is not int:
+            raise Problem("Choose a completed filing in History.")
+        row = self.db.execute(
+            "SELECT * FROM events WHERE id=? AND action='Filed' AND phase='complete'", (event,)
+        ).fetchone()
+        if not row or not row["digest"] or not row["dst"] or not row["dstdir"]:
+            raise Problem("This entry is not a verified, completed filing.")
+        try:
+            path = Path(self.loc.open(row["dst"]))
+            if (
+                folder_id(path.parent) != row["dstdir"]
+                or content_digest(path, row["stamp"]) != row["digest"]
+            ):
+                raise Problem("Changed recorded location.")
+        except (OSError, Problem, ValueError, TypeError):
+            raise Problem(
+                "The filed document is missing, changed, or not downloaded. "
+                "Check the last recorded archive folder in Finder."
+            ) from None
+        return {"path": str(path)}
+
     def state(self):
         c = self.config
         queue = []
@@ -471,16 +517,8 @@ class Store:
                 if p.parent == Path(c["inbox"]) and fingerprint(p) == row["stamp"]:
                     queue.append(item)
         events = [
-            dict(
-                id=r["id"],
-                at=r["at"],
-                action=r["action"],
-                name=r["name"],
-                detail=r["detail"],
-                phase=r["phase"],
-                canUndo=bool(r["digest"]) and r["phase"] == "complete" and r["action"] == "Filed",
-            )
-            for r in self.db.execute("SELECT * FROM events ORDER BY id DESC")
+            self.history_record(row)
+            for row in self.db.execute("SELECT * FROM events ORDER BY id DESC")
         ]
         try:
             folders = self.folders() if c["enabled"] else []
