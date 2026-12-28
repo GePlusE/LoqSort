@@ -20,8 +20,8 @@ def test_opt_in_and_dry_run(store, add_doc):
     assert item["keepOriginalName"] and path.read_bytes() == original
     assert not list((Path(store.config["archive"]) / "Telekom").iterdir())
     store.configure({"dryRun": False})
-    approve(store, dict(item, keepOriginalName=True))
-    dest = Path(store.config["archive"]) / "Telekom" / path.name
+    approve(store, dict(item, keepOriginalName=True, date="2026-11-17"))
+    dest = Path(store.config["archive"]) / "Telekom" / "2026-11-17_Fixture.DOCX"
     assert dest.read_bytes() == original and not path.exists()
     store.undo(next(e["id"] for e in store.state()["history"] if e["canUndo"]))
     assert path.read_bytes() == original and not dest.exists()
@@ -126,3 +126,43 @@ def test_manual_keep_name_learning_and_reversal(store, add_doc):
     event = next(e["id"] for e in store.state()["history"] if e["canUndo"])
     store.undo(event)
     assert source.read_bytes() == original and store.review_index.count(folder_id(root)) == 0
+
+
+@pytest.mark.parametrize(
+    "separator,source_name,expected",
+    [
+        ("__", "Telekom__Vertrag.DOCX", "2026-11-17_Vertrag.DOCX"),
+        ("++", "Telekom++Datei ++ Ende.docx", "2026-11-17_Datei ++ Ende.docx"),
+        ("__", "Telekom__2026-11-17_Vertrag.docx", "2026-11-17_Vertrag.docx"),
+        ("__", "Unbekannt__Vertrag.docx", "2026-11-17_Vertrag.docx"),
+    ],
+)
+def test_manual_prefix_replacement_preserves_rest_and_undo(
+    store, add_doc, separator, source_name, expected
+):
+    store.configure({"reviewOnly": True, "prefixSeparator": separator})
+    path = add_doc(source_name, weak())
+    contents = path.read_bytes()
+    assert run(store, {})["review"] == 1
+    item = store.state()["queue"][0]
+    assert item["manualPrefixRemainder"] is not None
+    approve(store, dict(item, folder="AOK", date="2026-11-17", keepOriginalName=True))
+    dest = Path(store.config["archive"]) / "AOK" / expected
+    assert dest.read_bytes() == contents and not path.exists()
+    store.undo(next(e["id"] for e in store.state()["history"] if e["canUndo"]))
+    assert path.read_bytes() == contents and not dest.exists()
+
+
+def test_manual_prefix_replacement_requires_date_and_blocks_collision(store, add_doc):
+    store.configure({"reviewOnly": True})
+    path = add_doc("Telekom__Vertrag.docx", weak())
+    assert run(store, {})["review"] == 1
+    item = store.state()["queue"][0]
+    for date in ("", "2099-01-01", "2026-02-31"):
+        with pytest.raises(Problem):
+            approve(store, dict(item, date=date, keepOriginalName=True))
+    target = Path(store.config["archive"]) / "Telekom" / "2026-11-17_Vertrag.docx"
+    target.write_bytes(b"existing file")
+    with pytest.raises(Problem, match="already exists"):
+        approve(store, dict(item, date="2026-11-17", keepOriginalName=True))
+    assert path.exists() and target.read_bytes() == b"existing file"

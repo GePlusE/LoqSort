@@ -6,7 +6,7 @@ LoqSort is a local-first macOS menu bar utility that helps you organize document
 
 ## Screenshots
 
-**Review before filing.** Inspect document thumbnails, proposed metadata and destination folders; correct the suggestion or keep the original filename. A manually confirmed filename can omit the description.
+**Review before filing.** Inspect document thumbnails, proposed metadata and destination folders; correct the suggestion or keep the original filename. A manually confirmed filename can omit the description. When keeping a manually confirmed filename that contains a valid folder prefix, replace the prefix and separator with the confirmed document date, preserving the rest. Automatic original-name fallback remains unchanged.
 
 ![LoqSort Review Queue in light mode, showing document thumbnails and destination suggestions](docs/screenshots/review.png)
 

@@ -39,11 +39,12 @@ def test_prefix_confirmation_and_name_kept_are_separate(store, add_doc):
     source, item = review(
         store, add_doc, "Telekom__Fixture.docx", {}, office_bytes(lines=["Fiktiver Beleg"])
     )
-    approve(store, dict(item, keepOriginalName=True))
+    approve(store, dict(item, keepOriginalName=True, date="2026-11-17"))
     s = summarize(store)
     assert s["prefix"] == s["prefix_accepted"] == s["folder_accepted"] == s["name_kept"] == 1
-    assert s["name_accepted"] == s["name_corrected"] == s["renamed"] == 0
-    assert (Path(store.config["archive"]) / "Telekom" / source.name).exists()
+    assert s["name_accepted"] == s["name_corrected"] == 0
+    assert s["renamed"] == 1
+    assert (Path(store.config["archive"]) / "Telekom" / "2026-11-17_Fixture.docx").exists()
 
 
 def test_confirmed_metadata_and_undo_reverse_quality(store, add_doc):

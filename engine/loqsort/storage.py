@@ -10,7 +10,7 @@ from .files import directory, fingerprint, content_digest, folder_id, verified_m
 
 from .evidence import field, words
 from .privacy import Locators, Problem, endpoint, mask, model_name
-from .prefix import validate_separator
+from .prefix import filename_remainder, validate_separator
 from .review_index import ReviewIndex
 from .statistics import filing_summary
 from .volumes import SF_DATALESS, filing_scope, prevent_materialization
@@ -326,13 +326,17 @@ class Store:
         )
         if row["state"] == "restored":
             meta["reason"] = "Restored to the Inbox. Confirm before filing again."
+        source = self.loc.open(row["source"])
         return dict(
             meta,
+            manualPrefixRemainder=filename_remainder(
+                Path(source).name, self.config["prefixSeparator"]
+            ),
             id=row["id"],
             proposal=row["proposal"] or "",
             previewStamp=row["stamp"],
             state=row["state"],
-            path=self.loc.open(row["source"]),
+            path=source,
         )
 
     def clear_suggestions(self):

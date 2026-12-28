@@ -107,7 +107,9 @@ private struct ReviewDetail: View {
         newPrefixFolder == item.folder && !model.state.folders.contains(item.folder)
     }
     var proposed: String {
-        if keepOriginalName { return URL(fileURLWithPath: item.path).lastPathComponent }
+        if keepOriginalName {
+            return item.manualKeptFilename ?? "Enter a document date to replace the prefix."
+        }
         return item.manualFilename ?? "Complete the required fields to preview the filename."
     }
     var body: some View {
@@ -251,11 +253,18 @@ private struct ReviewDetail: View {
                 }
                 Toggle("Keep original filename", isOn: $keepOriginalName).disabled(model.busy)
                     .help(
-                        "File to the selected archive folder without renaming. A filename collision requires review."
+                        "Preserve the filename, replacing a valid folder prefix with the document date. A filename collision requires review."
                     )
+                if keepOriginalName && item.manualPrefixRemainder != nil {
+                    Text("The folder prefix is replaced by the document date.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
                 HStack(alignment: .center, spacing: 12) {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(keepOriginalName ? "Original filename" : "Proposed filename").font(
+                        Text(
+                            keepOriginalName && item.manualPrefixRemainder == nil
+                                ? "Original filename" : "Proposed filename"
+                        ).font(
                             .caption.weight(.medium)
                         ).foregroundStyle(.secondary)
                         Text(proposed).font(.system(.callout, design: .monospaced))
@@ -273,7 +282,7 @@ private struct ReviewDetail: View {
                                 ? "Record Dry Run"
                                 : willCreateFolder
                                     ? "Create Folder & File Document"
-                                    : keepOriginalName
+                                    : keepOriginalName && item.manualPrefixRemainder == nil
                                         ? "File without Renaming"
                                         : learn ? "File & Learn" : "File Document",
                             systemImage: model.state.config.dryRun ? "eye" : "folder")
@@ -282,7 +291,8 @@ private struct ReviewDetail: View {
                             model.busy || item.proposal?.isEmpty != false
                                 || (item.duplicate == true && !confirmDuplicate)
                                 || item.folder.isEmpty
-                                || (!keepOriginalName && item.manualFilename == nil)
+                                || (keepOriginalName
+                                    ? item.manualKeptFilename == nil : item.manualFilename == nil)
                         )
                 }
             }.padding(20).frame(maxWidth: .infinity, alignment: .leading)

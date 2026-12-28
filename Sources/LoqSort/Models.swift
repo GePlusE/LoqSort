@@ -55,6 +55,7 @@ struct ReviewItem: Codable, Identifiable, Hashable {
     var duplicate: Bool? = nil
     var createFolder: Bool? = nil
     var keepOriginalName: Bool? = nil
+    var manualPrefixRemainder: String? = nil
     var proposal: String? = nil
     var previewStamp: String? = nil
     var suggestions: [FolderSuggestion]? = nil
@@ -62,6 +63,15 @@ struct ReviewItem: Codable, Identifiable, Hashable {
     var sender, kind, date, description, folder: String
     let confidence: Double
     let evidence: [String]
+
+    var manualKeptFilename: String? {
+        guard let remainder = manualPrefixRemainder else {
+            return URL(fileURLWithPath: path).lastPathComponent
+        }
+        guard date.range(of: #"^\d{4}-\d{2}-\d{2}$"#, options: .regularExpression) != nil
+        else { return nil }
+        return remainder.hasPrefix(date + "_") ? remainder : date + "_" + remainder
+    }
 
     var manualFilename: String? {
         let values = [date, kind, sender]

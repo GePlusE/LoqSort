@@ -274,9 +274,9 @@ def test_frozen_original_name_with_unavailable_model(tmp_path):
     assert item["keepOriginalName"] and file.read_bytes() == content and not list(target.iterdir())
     cli("configure", {"dryRun": False})
     item["proposal"] = cli("state", {})["queue"][0]["proposal"]
-    result = cli("approve", dict(item, learn=True, keepOriginalName=True))
+    result = cli("approve", dict(item, learn=True, keepOriginalName=True, date="2026-11-17"))
     assert (
-        (target / file.name).read_bytes() == content
+        (target / "2026-11-17_Fixture.DOCX").read_bytes() == content
         and not file.exists()
         and result["referenceCount"] == 1
     )
@@ -377,6 +377,13 @@ def test_frozen_history_locate_and_refile(tmp_path):
     restored = cli("undo", {"id": event["id"]})
     assert "not a verified" in cli("history-location", {"id": event["id"]}, False)
     item = next(i for i in restored["queue"] if i["state"] == "restored")
-    cli("approve", {**item, "folder": "AOK", "description": "", "keepOriginalName": False})
+    refiling = cli(
+        "approve", {**item, "folder": "AOK", "description": "", "keepOriginalName": False}
+    )
     assert (root / "AOK" / "2026-11-17_Rechnung_Deutsche Telekom.docx").read_bytes() == content
     assert not list((root / "Telekom").iterdir())
+    second = next(e for e in refiling["history"] if e["canUndo"])
+    second_undo = cli("undo", {"id": second["id"]})
+    second_item = next(i for i in second_undo["queue"] if i["state"] == "restored")
+    cli("approve", {**second_item, "folder": "AOK", "keepOriginalName": True})
+    assert (root / "AOK" / "2026-11-17_Fixture.docx").read_bytes() == content

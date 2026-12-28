@@ -31,6 +31,15 @@ enum SelfTest {
             "Empty manual description omits the filename component")
         optionalSubject.sender = ""
         expect(optionalSubject.manualFilename == nil, "Sender remains required for renaming")
+        var prefixed = model.state.queue[1]
+        expect(
+            prefixed.manualKeptFilename == "2026-11-20_Beitragsbescheid.docx",
+            "Manual keep-name replaces folder prefix with document date")
+        prefixed.date = ""
+        expect(prefixed.manualKeptFilename == nil, "A prefixed kept name requires a document date")
+        expect(
+            model.state.queue[0].manualKeptFilename == "scan.pdf",
+            "Manual keep-name leaves an unprefixed basename unchanged")
         let history = model.state.history
         expect(
             history.filter { $0.matches("  TELEKOM internet ") }.map(\.id) == [1],

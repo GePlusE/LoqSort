@@ -11,7 +11,7 @@ from datetime import date
 from . import dates, local_model, statistics
 from .duplicates import duplicate_reason
 from .documents import office, office_timestamps
-from .evidence import evaluate, output_name, heading, ISSUER, DIRECTIVE, LATER
+from .evidence import evaluate, output_name, heading, ISSUER, DIRECTIVE, LATER, iso
 from .volumes import filing_scope
 from .privacy import Problem, identity, mask, endpoint, model_name
 from .storage import EMPTY, EXTENSIONS
@@ -24,7 +24,7 @@ from .files import (
     node,
     verified_new_folder,
 )
-from .prefix import route as prefix_route
+from .prefix import filename_remainder, route as prefix_route
 
 
 def pdf_reader():
@@ -60,13 +60,19 @@ def extract(data, suffix):
     raise Problem("PDFKit or Vision could not read this PDF.")
 
 
-def filing_name(plan, path, *, manual=False):
+def filing_name(plan, path, *, manual=False, separator="__"):
     if plan.get("keepOriginalName") is True:
-        # Exact source basename; never concatenate a supplied name or silently
-        # append a collision suffix in an original-name filing.
+        # Retain exact source spelling. Only an explicit manual confirmation
+        # may replace a valid routing prefix with the confirmed document date.
         name = path.name
         if not name or name.startswith(".") or path.suffix.lower() not in EXTENSIONS:
             raise Problem("The original filename is not eligible for filing.")
+        remainder = filename_remainder(name, separator) if manual else None
+        if remainder is not None:
+            day = iso(plan.get("date"))
+            if not day:
+                raise Problem("Enter a document date to replace the filename prefix.")
+            return remainder if remainder.startswith(day + "_") else day + "_" + remainder
         return name
     return output_name(plan, path.suffix, description_optional=manual)
 
@@ -75,7 +81,7 @@ def destination(store, plan, path, *, manual=False):
     target = plan["folder"]
     if target not in store.folders():
         raise Problem("Choose an existing first-level archive folder.")
-    name = filing_name(plan, path, manual=manual)
+    name = filing_name(plan, path, manual=manual, separator=store.config["prefixSeparator"])
     suffix = path.suffix
     folder = Path(store.config["archive"]) / target
     with directory(folder) as fd:
@@ -87,7 +93,7 @@ def destination(store, plan, path, *, manual=False):
                 return folder / candidate
             if plan.get("keepOriginalName"):
                 raise Problem(
-                    "A file with the original filename already exists. Review or choose a new name."
+                    "A file with this filename already exists. Review or choose a new name."
                 )
     raise Problem("Choose another description to resolve the filename collision.")
 
@@ -104,7 +110,7 @@ def file_plan(store, path, stamp, plan, binding, learn_text=None, feedback=None)
         prefix, target, create = prefix_route(path.name, [], store.config["prefixSeparator"], True)
         if not prefix or not create or target != plan["folder"]:
             raise Problem("The new folder must match the filename prefix exactly.")
-        name = filing_name(plan, path, manual=manual)
+        name = filing_name(plan, path, manual=manual, separator=store.config["prefixSeparator"])
         expected = binding["target"][len("create:") :]
         identity_new = verified_new_folder(
             path,
@@ -202,11 +208,14 @@ def approve(store, req):
     plan["keepOriginalName"] = keep
     changed_date = plan["date"] != previous["date"]
     source = "manual" if changed_date else previous.get("dateSource")
-    if not keep and not dates.plausible(
+    needs_date = (
+        not keep or filename_remainder(path.name, store.config["prefixSeparator"]) is not None
+    )
+    if needs_date and not dates.plausible(
         dates.parse(plan["date"]), store.config["minYear"], date.today(), source
     ):
         raise Problem("Choose a plausible filing date.")
-    if changed_date and not keep:
+    if changed_date and needs_date:
         plan.update(dateSource="manual", dateFallback=False)
     binding = {key: row[key] for key in ("parent", "target", "digest", "observed")}
     plan["createFolder"] = bool(
@@ -218,7 +227,7 @@ def approve(store, req):
             binding["target"] = folder_id(dest.parent)
     else:
         # Validate before creating a new folder or normalizing the optional subject.
-        filing_name(plan, path, manual=True)
+        filing_name(plan, path, manual=True, separator=store.config["prefixSeparator"])
     if content_digest(path, row["stamp"]) != binding["digest"]:
         raise Problem(CHANGED)
     from .evidence import field
@@ -242,7 +251,7 @@ def approve(store, req):
         row["id"],
         "Review approved",
         path.name,
-        "Original filename and destination confirmed." if keep else "Filing metadata confirmed.",
+        "Original-name choice and destination confirmed." if keep else "Filing metadata confirmed.",
     )
     file_plan(
         store,

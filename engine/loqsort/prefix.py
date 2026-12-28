@@ -75,6 +75,18 @@ def valid_name(name):
     )
 
 
+def filename_remainder(filename, separator="__"):
+    """Return the exact basename suffix after a valid literal prefix, including extension."""
+    validate_separator(separator)
+    if "/" in filename:
+        return None
+    path = Path(filename)
+    prefix, sep, remainder = path.stem.partition(separator)
+    if not sep or not valid_name(prefix) or not remainder.strip():
+        return None
+    return remainder + path.suffix
+
+
 def route(filename, folders, separator="__", create_missing=False, occupied=()):
     """Return (explicit prefix supplied, direct target or empty, requires creation)."""
     validate_separator(separator)

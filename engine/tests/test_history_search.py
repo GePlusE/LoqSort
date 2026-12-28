@@ -67,5 +67,5 @@ def test_locate_rejects_nonfiling_events_and_undone_records(store, add_doc):
     # Existing verified review flow can now choose a new destination.
     item = next(item for item in store.state()["queue"] if item["state"] == "restored")
     approve(store, {**item, "folder": "AOK", "keepOriginalName": True})
-    assert (source.parent.parent / "AOK" / source.name).is_file()
+    assert (source.parent.parent / "AOK" / "2026-11-17_Ref123456789.docx").is_file()
     assert not source.exists()

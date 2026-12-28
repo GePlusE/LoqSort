@@ -56,7 +56,7 @@ struct StatisticsView: View {
                     feedbackRow("No proposal", stats.folderNone, stats.nameNone)
                     feedbackRow("Not scored", stats.folderUnrated, stats.nameUnrated)
                     GridRow {
-                        Text("Kept original name")
+                        Text("Original-name choice")
                         Text("—").foregroundStyle(.secondary)
                         Text(stats.nameKept.formatted()).monospacedDigit()
                     }
