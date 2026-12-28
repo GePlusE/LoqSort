@@ -21,3 +21,9 @@ These regression checks are not a claim of accuracy on personal documents, or re
 - Four existing packaged integration tests passed with the local Gemma runtime and fictional documents. An additional packaged test passed against the installed app using a fake home directory and simulated iCloud Drive paths: default denial, explicit Inbox consent, safe review defaults and persistence.
 - Three Swift tests, 45 app fixture self-tests, 48 synthetic light/dark/compact snapshots and layout checks passed. No live personal iCloud folder was accessed by these tests.
 - The developer API for dataless-file materialization (Apple TN3150) and per-entry flags prevent LoqSort's own automatic hydration; the separate macOS/iCloud sync service is outside the app's control. The synthetic tests do not establish the behavior of a live iCloud provider; confirm the user's selected folders in Health Check and start with a dry run and backups.
+
+## Foreground window activation (2026-12-28)
+
+- UI-only build: the signed Python engine and PDF reader were byte-identical to the tested iCloud-release build. No processing or storage logic changed.
+- 53 fixture self-tests passed, including regular macOS activation, actual key-window focus and the LoqSort menu, minimizing/restoring, closing back to accessory mode without quitting, and reopening as a regular app. Third-party AltTab preferences remain outside the application's control.
+- The installed app was registered at the original path and observed launching with regular activation when its window opened.

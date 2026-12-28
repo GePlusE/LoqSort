@@ -38,7 +38,7 @@ The onboarding flow explains what stays on the Mac and guides you through select
 - Shows local filing feedback and an on-demand archive inventory.
 - Uses an indigo accent and custom archive icon; Settings can follow the system accent instead.
 
-LoqSort does not replace your folder structure or require a proprietary document library.
+LoqSort does not replace your folder structure or require a proprietary document library. The menu-bar item stays available in the background. Opening a window temporarily makes LoqSort a regular Mac app with a Dock icon, application menu and window switching; closing the window returns it to menu-bar-only mode.
 
 ## Privacy and safety
 
