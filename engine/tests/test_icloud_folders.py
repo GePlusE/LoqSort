@@ -39,7 +39,7 @@ def test_icloud_default_denied_and_opt_in_scoped(folders):
         store.configure(config)
     assert not store.config["enabled"] and not store.configfile.exists()
     store.configure({**config, "allowSyncedInbox": True, "reviewOnly": False})
-    assert store.config["allowSyncedInbox"] and store.config["reviewOnly"]
+    assert store.config["allowSyncedInbox"] and not store.config["reviewOnly"]
     with volumes.filing_scope(store.config):
         with files.directory(inbox):
             pass
@@ -109,7 +109,7 @@ def test_setup_check_and_complete_setup_do_not_touch_documents(folders):
 
 def test_icloud_manual_review_and_undo(folders):
     store, config, _, _ = folders
-    store.configure({**config, "allowSyncedInbox": True, "dryRun": False, "reviewOnly": False})
+    store.configure({**config, "allowSyncedInbox": True, "dryRun": False, "reviewOnly": True})
     src = Path(config["inbox"]) / "Telekom__Fixture.docx"
     data = office_bytes()
     src.write_bytes(data)
@@ -165,3 +165,39 @@ def test_nested_cloud_inbox_needs_separate_consent(folders):
     assert not store.configfile.exists()
     store.configure({**draft, "allowSyncedInbox": True})
     assert store.config["allowSyncedInbox"] and store.config["allowSyncedArchive"]
+
+
+def test_icloud_can_explicitly_choose_automatic_filing_with_safety_checks(folders):
+    store, config, _, _ = folders
+    store.configure({**config, "allowSyncedInbox": True})
+    assert store.config["reviewOnly"]
+    store.configure({"reviewOnly": False, "dryRun": False})
+    src = Path(config["inbox"]) / "Telekom__Fixture.docx"
+    original = office_bytes()
+    src.write_bytes(original)
+    old = time.time() - 3
+    os.utime(src, (old, old))
+    with volumes.filing_scope(store.config):
+        assert workflow.scan(store, False, lambda _: None, lambda *_: PROPOSAL)["filed"] == 1
+        assert not src.exists()
+        event = next(e for e in store.state()["history"] if e["canUndo"])
+    dispatch(store, "undo", {"id": event["id"]})
+    assert src.read_bytes() == original
+    weak = src.with_name("Unknown.docx")
+    weak.write_bytes(office_bytes(lines=["Synthetic document with no filing evidence"]))
+    os.utime(weak, (old, old))
+    with volumes.filing_scope(store.config):
+        assert workflow.scan(store, False, lambda _: None, lambda *_: {})["review"] == 1
+    assert weak.exists()
+
+
+def test_icloud_automatic_choice_does_not_disable_dry_run(folders):
+    store, config, _, _ = folders
+    store.configure({**config, "allowSyncedInbox": True, "reviewOnly": False, "dryRun": True})
+    src = Path(config["inbox"]) / "Telekom__Fixture.docx"
+    src.write_bytes(office_bytes())
+    old = time.time() - 3
+    os.utime(src, (old, old))
+    with volumes.filing_scope(store.config):
+        assert workflow.scan(store, False, lambda _: None, lambda *_: PROPOSAL)["preview"] == 1
+    assert src.exists() and not list((Path(config["archive"]) / "Telekom").iterdir())

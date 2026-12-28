@@ -89,8 +89,6 @@ class Store:
             self.config.update(json.loads(self.loc.open(raw["settings"])))
             if "mappingIDs" in raw:
                 self.mapping_ids = json.loads(self.loc.open(raw["mappingIDs"]))
-        if self.config["allowSyncedInbox"] or self.config["allowSyncedArchive"]:
-            self.config["reviewOnly"] = True
         self.review_index = ReviewIndex(self)
         with filing_scope(self.config):
             self.recover()
@@ -131,7 +129,12 @@ class Store:
             )
         ):
             raise Problem("Invalid filing settings.")
-        if c["allowSyncedInbox"] or c["allowSyncedArchive"]:
+        # On newly allowed synced folders, stay review-first unless the
+        # caller explicitly chose automatic filing. Existing choices persist.
+        if "reviewOnly" not in changes and any(
+            c[flag] and (not self.config[flag] or c[key] != self.config[key])
+            for key, flag in (("inbox", "allowSyncedInbox"), ("archive", "allowSyncedArchive"))
+        ):
             c["reviewOnly"] = True
         for key in ("archive", "inbox"):
             p = Path(c[key]).expanduser()

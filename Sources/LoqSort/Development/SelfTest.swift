@@ -109,6 +109,12 @@ enum SelfTest {
             expect(
                 model.modelOptions?.choices.contains(where: { !$0.installed }) == true,
                 "Alternative local download appears")
+            let stateCallsBeforeScan = model.fixtureRequestCount("state")
+            model.scan(retry: true)
+            while model.busy { try await Task.sleep(for: .milliseconds(20)) }
+            expect(
+                model.fixtureRequestCount("state") == stateCallsBeforeScan,
+                "Scan consumes its single returned state snapshot")
             model.checkOllamaUpdates()
             while model.busy { try await Task.sleep(for: .milliseconds(20)) }
             expect(
@@ -139,8 +145,12 @@ enum SelfTest {
                     && model.archiveStatistics?.documents == 2074,
                 "Explicit archive count contract")
             let preview = model.state.queue[1]
+            let stateCallsBeforeApproval = model.fixtureRequestCount("state")
             model.approve(preview)
             while model.busy { try await Task.sleep(for: .milliseconds(20)) }
+            expect(
+                model.fixtureRequestCount("state") == stateCallsBeforeApproval,
+                "Approval consumes its single returned state snapshot")
             expect(model.state.queue.count == 3 && model.issue == nil, "Dry run retains original")
             expect(
                 !model.state.config.keepOriginalOnPrefix,

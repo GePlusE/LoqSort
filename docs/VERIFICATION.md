@@ -31,3 +31,9 @@ These regression checks are not a claim of accuracy on personal documents, or re
 ## Single progress counter (2026-12-28)
 
 - 56 app fixture checks passed, including full and compact progress formatting and idle reset. Settings busy snapshots in light/dark show exactly one count and the actual operation name; targeted grid/layout checks passed. The original signed engine and reader are byte-identical to the previous install.
+
+## Review responsiveness and optional automatic filing (2026-12-28)
+
+- 241 Python source tests, two targeted frozen-bundle tests, six Swift tests, 69 application fixture checks, and eight layout checks passed. Six optional packaged tests were skipped during the source-only run. Light and dark Settings and onboarding snapshots were also inspected.
+- Three synthetic review runs on an initial set of 150 fictional DOCX documents, 68 folders and 1,000 encrypted reference examples: median time for approval and refreshed state decreased from 3.335 s to 1.480 s; median inbox scan with refreshed state decreased from 4.181 s to 1.773 s. The improved pass used the remaining 147 documents and 1,003 references after three synthetic approvals. These are local engine timings, not human interaction timings or measurements on personal PDFs. File identity, duplicate checks and learning validation remain in place.
+- First setup still enables dry run and manual review. Explicitly enabling automatic filing in Settings requires confirmation; opted-in iCloud folders no longer force manual review indefinitely. The synthetic tests do not establish behavior on live iCloud-synced files. Keep backups and check filing outcomes before unattended use.

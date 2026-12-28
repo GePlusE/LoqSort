@@ -81,6 +81,10 @@ def _dispatch(store, command, req):
                 "",
                 f"{totals['filed']} filed · {totals['review']} for review · {totals['preview']} dry runs",
             )
+        if req.get("includeState") is True:
+            # One locked operation, one state snapshot; the UI has no reason
+            # to start a second frozen process just to refresh its queue.
+            return {**totals, "state": store.state()}
         return totals
     elif command == "build-reference":
         if req.get("confirmed") is not True:

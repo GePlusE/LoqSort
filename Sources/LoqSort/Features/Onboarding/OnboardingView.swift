@@ -76,6 +76,9 @@ struct OnboardingView: View {
             draft.allowSyncedInbox = false
             draft.allowSyncedArchive = false
         }
+        if model.fixture && ProcessInfo.processInfo.environment["APP_SNAPSHOT_FILING"] == "1" {
+            draft.allowSyncedInbox = true
+        }
         draft.dryRun = true
         draft.reviewOnly = true
         draft.createPrefixFolders = false
@@ -419,8 +422,16 @@ struct OnboardingView: View {
                 "info.circle")
         case .rules:
             Text("Safe starting preferences").font(.title2.weight(.semibold))
-            Label("Dry run + manual review: no moves, renames or new folders.", systemImage: "eye")
-                .font(.callout)
+            Label(
+                "First dry run: preview only. Nothing moves, is renamed or created.",
+                systemImage: "eye"
+            )
+            .font(.callout)
+            Label(
+                "Manual review starts enabled. You check every proposal before real filing.",
+                systemImage: "checkmark.shield"
+            )
+            .font(.callout)
             VStack(alignment: .leading, spacing: 8) {
                 PrefixExplanation(separator: config.prefixSeparator)
                 HStack {
@@ -444,7 +455,7 @@ struct OnboardingView: View {
                 summaryRow("Inbox", config.inbox)
                 summaryRow("Archive", config.archive)
                 summaryRow("Local model", config.model)
-                summaryRow("Filing mode", "Dry run · Manual review required")
+                summaryRow("Filing mode", "Dry run · Manual review initially required")
                 if config.hasSyncedFolderConsent {
                     summaryRow("iCloud Drive", "Downloaded files only · Apple syncs separately")
                 }
@@ -455,7 +466,7 @@ struct OnboardingView: View {
             .padding(16).background(.quaternary.opacity(0.4), in: .rect(cornerRadius: 12))
             Toggle("I am ready for LoqSort to read my selected Inbox locally.", isOn: $agreed)
             note(
-                "Start Dry Run saves these choices, builds the optional reference if selected, then begins monitoring. Files stay in place until real filing is enabled.",
+                "Start Dry Run: preview all proposals in Review Queue. No files move.\nWhen ready: Settings → Filing → turn off Dry run, then Save Settings. Confirm each file. You may later disable Require manual review if you accept automatic moves.",
                 "checkmark.shield")
         }
     }
@@ -508,7 +519,7 @@ struct OnboardingView: View {
         VStack(alignment: .leading, spacing: 4) {
             Toggle("Allow iCloud Drive for this \(title)", isOn: allowed)
             Text(
-                "Apple may sync files. LoqSort reads downloaded files only and requires manual review. Use Keep Downloaded in Finder."
+                "Apple may sync files and filing changes. LoqSort reads downloaded files only. Manual review is enabled at first; you can change it later. Use Keep Downloaded in Finder."
             )
             .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }

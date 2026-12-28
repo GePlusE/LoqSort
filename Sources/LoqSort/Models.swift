@@ -23,7 +23,7 @@ enum Page: String, CaseIterable, Identifiable {
     }
 }
 
-struct FilingConfig: Codable, Equatable {
+nonisolated struct FilingConfig: Codable, Equatable, Sendable {
     var inbox = NSHomeDirectory() + "/Documents/Inbox"
     var archive = NSHomeDirectory() + "/Documents"
     var model = "gemma4:12b-it-q4_K_M"
@@ -42,13 +42,13 @@ struct FilingConfig: Codable, Equatable {
     var allowSyncedArchive = false
     var hasSyncedFolderConsent: Bool { allowSyncedInbox || allowSyncedArchive }
 }
-struct FolderSuggestion: Codable, Hashable, Identifiable {
+nonisolated struct FolderSuggestion: Codable, Hashable, Identifiable, Sendable {
     let folder: String
     let similarity: Double
     var method: String? = nil
     var id: String { folder }
 }
-struct ReviewItem: Codable, Identifiable, Hashable {
+nonisolated struct ReviewItem: Codable, Identifiable, Hashable, Sendable {
     let id, path, name: String
     var dateSource: String? = nil
     var dateFallback: Bool? = nil
@@ -83,7 +83,7 @@ struct ReviewItem: Codable, Identifiable, Hashable {
             + URL(fileURLWithPath: path).pathExtension.lowercased()
     }
 }
-struct AuditEvent: Codable, Identifiable {
+nonisolated struct AuditEvent: Codable, Identifiable, Sendable {
     let id: Int
     let at, action, name, detail: String
     var phase: String
@@ -105,7 +105,7 @@ struct AuditEvent: Codable, Identifiable {
     }
 }
 struct HistoryLocation: Codable { let path: String }
-struct EngineState: Codable {
+nonisolated struct EngineState: Codable, Sendable {
     var config = FilingConfig()
     var queue: [ReviewItem] = []
     var history: [AuditEvent] = []
@@ -147,9 +147,12 @@ struct OllamaVersionComparison: Codable {
         }
     }
 }
-struct ScanTotals: Codable { let filed, review, preview, skipped: Int }
+nonisolated struct ScanTotals: Codable, Sendable {
+    let filed, review, preview, skipped: Int
+    var state: EngineState? = nil
+}
 
-struct FilingStatistics: Codable, Equatable {
+nonisolated struct FilingStatistics: Codable, Equatable, Sendable {
     var filed = 0, undone = 0, netFiled = 0, legacy = 0, tracked = 0, renamed = 0
     var prefix = 0, manual = 0, automatic = 0, pending = 0
     var folderAccepted = 0, folderCorrected = 0, folderNone = 0, folderUnrated = 0

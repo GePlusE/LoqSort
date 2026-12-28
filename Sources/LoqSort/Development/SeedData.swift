@@ -6,6 +6,7 @@ final class FixtureEngine {
     private var state: EngineState
     private let checks: Data
     private var filedItems: [Int: ReviewItem] = [:]
+    private(set) var requestCounts: [String: Int] = [:]
     init() throws {
         let root = Bundle.main.bundleURL.appendingPathComponent("Contents/Resources/Fixtures")
         state = try JSONDecoder().decode(
@@ -29,6 +30,7 @@ final class FixtureEngine {
         }
     }
     func request(_ command: String, _ input: [String: Any]) throws -> Data {
+        requestCounts[command, default: 0] += 1
         switch command {
         case "state": break
         case "configure", "complete-setup":
@@ -58,7 +60,11 @@ final class FixtureEngine {
                 #"{"installed":"0.24.0","latest":"0.40.26","relation":"update-available"}"#.utf8)
         case "build-reference": state.referenceCount = 100
         case "clear-reference": state.referenceCount = 0
-        case "scan": return Data(#"{"filed":0,"review":0,"preview":0,"skipped":3}"#.utf8)
+        case "scan":
+            return try JSONEncoder().encode(
+                ScanTotals(
+                    filed: 0, review: 0, preview: 0, skipped: state.queue.count,
+                    state: input["includeState"] as? Bool == true ? state : nil))
         case "approve":
             guard let index = state.queue.firstIndex(where: { $0.id == input["id"] as? String })
             else {

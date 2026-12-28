@@ -298,7 +298,7 @@ def test_frozen_original_name_with_unavailable_model(tmp_path):
     assert cli("archive-statistics", {"confirmed": True}) == initial
 
 
-def test_frozen_icloud_preferences_require_review(tmp_path):
+def test_frozen_icloud_preferences_start_safe_and_can_change(tmp_path):
     """Use a fake home and local simulated iCloud path, never a live sync provider."""
     binary = Path(APP).resolve() / "Contents/MacOS/loqsort-engine"
     home = tmp_path.resolve() / "fake-home"
@@ -328,6 +328,10 @@ def test_frozen_icloud_preferences_require_review(tmp_path):
     assert result["allowSyncedInbox"] and not result["allowSyncedArchive"]
     assert result["reviewOnly"] and result["dryRun"]
     assert cli("state", {})["config"] == result
+    changed = cli("configure", {"reviewOnly": False})["config"]
+    assert changed["allowSyncedInbox"] and changed["dryRun"] and not changed["reviewOnly"]
+    assert cli("state", {})["config"] == changed
+    assert cli("configure", {"reviewOnly": True})["config"]["reviewOnly"]
 
 
 def test_frozen_history_locate_and_refile(tmp_path):

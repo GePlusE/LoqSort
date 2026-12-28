@@ -12,6 +12,10 @@ enum Snapshot {
         let selected = ProcessInfo.processInfo.environment["APP_SNAPSHOT_PAGES"].map {
             Set($0.split(separator: ",").map(String.init))
         }
+        let selectedSteps = ProcessInfo.processInfo.environment["APP_SNAPSHOT_ONBOARDING_STEPS"].map
+        {
+            Set($0.split(separator: ",").compactMap { Int($0) })
+        }
         for mode in ["light", "dark"] {
             NSApp.appearance = NSAppearance(named: mode == "light" ? .aqua : .darkAqua)
             window.appearance = NSApp.appearance
@@ -73,10 +77,11 @@ enum Snapshot {
                     try? await Task.sleep(for: .milliseconds(400))
                 }
             }
-            if selected != nil { continue }
+            if selected != nil && selectedSteps == nil { continue }
             model.snapshotOnboardingStep = .welcome
             model.state.config.enabled = false
-            for step in SetupStep.allCases {
+            for step in SetupStep.allCases where selectedSteps?.contains(step.rawValue + 1) != false
+            {
                 model.snapshotOnboardingStep = step
                 try? await Task.sleep(for: .milliseconds(500))
                 while model.busy { try? await Task.sleep(for: .milliseconds(40)) }

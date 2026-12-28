@@ -59,3 +59,44 @@ def test_fatal_error_never_emits_completion(store, add_doc, monkeypatch):
     with pytest.raises(RuntimeError):
         workflow.scan(store, True, frames.append, lambda *_: PROPOSAL)
     assert progress(frames) == [(0, 1)]
+
+
+def test_unchanged_review_queue_does_not_initialize_archive_ranker(store, add_doc, monkeypatch):
+    store.configure({"reviewOnly": True})
+    add_doc("fixture.docx")
+    assert workflow.scan(store, True, lambda _: None, lambda *_: PROPOSAL)["review"] == 1
+
+    def unexpected(*args, **kwargs):
+        raise AssertionError("an unchanged queue must not initialize the archive ranker")
+
+    monkeypatch.setattr(store.review_index, "ranker", unexpected)
+    events = []
+    assert workflow.scan(store, False, events.append, lambda *_: PROPOSAL)["skipped"] == 1
+    assert progress(events) == [(0, 1), (1, 1)]
+
+
+def test_new_files_trigger_one_fresh_ranker_per_scan(store, add_doc, monkeypatch):
+    store.configure({"reviewOnly": True})
+    add_doc("a.docx")
+    add_doc("b.docx", office_bytes(lines=TEXT + ["Second fixture"]))
+    calls = []
+    original = store.review_index.ranker
+
+    def count(*args, **kwargs):
+        calls.append(True)
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(store.review_index, "ranker", count)
+    assert workflow.scan(store, False, lambda _: None, lambda *_: PROPOSAL)["review"] == 2
+    assert len(calls) == 1
+    add_doc("c.docx", office_bytes(lines=TEXT + ["Third fixture"]))
+    assert workflow.scan(store, False, lambda _: None, lambda *_: PROPOSAL)["review"] == 1
+    assert len(calls) == 2
+
+
+def test_scan_can_return_one_consistent_state_snapshot(store):
+    from cli import dispatch
+
+    result = dispatch(store, "scan", {"includeState": True})
+    assert result["skipped"] == 0 and result["state"]["queue"] == []
+    assert "state" not in dispatch(store, "scan", {})

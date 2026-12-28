@@ -301,11 +301,10 @@ def scan(store, retry, emit, classifier=None):
                 raise Problem(CHANGED)
     except (OSError, Problem):
         folders, targets, occupied, archive_id = [], {}, [], None
-    rank = (
-        store.review_index.ranker(archive_id, {v: k for k, v in targets.items()})
-        if archive_id
-        else lambda text: []
-    )
+    # Do not decrypt and index the historical reference merely because the
+    # watcher observed a removal or an unchanged Inbox. Build once, only
+    # when a new readable document actually needs suggestions.
+    rank = None
     mappings = {
         k: v if v in targets and targets[v] == store.mapping_ids.get(k) else ""
         for k, v in c["senderFolders"].items()
@@ -402,7 +401,14 @@ def scan(store, retry, emit, classifier=None):
                 del data
                 if not text.strip():
                     raise Problem("No readable document text was found.")
-                suggestions = rank(text) if not DIRECTIVE.search(" ".join(text.split())) else []
+                if archive_id and not DIRECTIVE.search(" ".join(text.split())):
+                    if rank is None:
+                        rank = store.review_index.ranker(
+                            archive_id, {v: k for k, v in targets.items()}
+                        )
+                    suggestions = rank(text)
+                else:
+                    suggestions = []
                 failure = None
                 if classifier is None:
                     if model_error:

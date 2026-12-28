@@ -47,6 +47,14 @@ import UserNotifications
     @ObservationIgnored private var stub: FixtureEngine?
     @ObservationIgnored private var watcher = InboxWatcher()
     @ObservationIgnored private var pendingScan = false
+    @ObservationIgnored private var pendingSince: ContinuousClock.Instant?
+    @ObservationIgnored private var reviewQuietUntil: ContinuousClock.Instant?
+    @ObservationIgnored private var scheduledScan: Task<Void, Never>?
+
+    func fixtureRequestCount(_ command: String) -> Int {
+        guard fixture else { return 0 }
+        return stub?.requestCounts[command] ?? 0
+    }
 
     func request(_ command: String, _ body: [String: Any] = [:]) async throws -> Data {
         if fixture {
@@ -90,9 +98,21 @@ import UserNotifications
                 }
             })
     }
+    @concurrent nonisolated static func decodeState(_ data: Data) async throws -> EngineState {
+        try JSONDecoder().decode(EngineState.self, from: data)
+    }
+
+    @concurrent nonisolated static func decodeScan(_ data: Data) async throws -> ScanTotals {
+        try JSONDecoder().decode(ScanTotals.self, from: data)
+    }
+
     func refresh() async throws {
+        applyState(try await Self.decodeState(try await request("state")))
+    }
+
+    private func applyState(_ updated: EngineState) {
         let previous = state.config
-        state = try JSONDecoder().decode(EngineState.self, from: await request("state"))
+        state = updated
         if previous.archive != state.config.archive || previous.inbox != state.config.inbox
             || previous.allowSyncedInbox != state.config.allowSyncedInbox
             || previous.allowSyncedArchive != state.config.allowSyncedArchive
@@ -116,7 +136,32 @@ import UserNotifications
     }
     func watch() {
         guard !fixture else { return }
-        watcher.start(path: state.config.inbox) { [weak self] in self?.scan(retry: false) }
+        watcher.start(path: state.config.inbox) { [weak self] in self?.requestAutomaticScan() }
+    }
+
+    private func requestAutomaticScan() {
+        guard state.config.enabled else { return }
+        pendingScan = true
+        if pendingSince == nil { pendingSince = .now }
+        schedulePendingScan()
+    }
+
+    private func schedulePendingScan() {
+        scheduledScan?.cancel()
+        scheduledScan = nil
+        guard pendingScan, !busy, state.config.enabled else { return }
+        let now = ContinuousClock.now
+        let deadline = ReviewScanTiming.deadline(
+            now: now, requestedAt: pendingSince ?? now, quietUntil: reviewQuietUntil,
+            reviewing: page == .review && !state.queue.isEmpty)
+        scheduledScan = Task { [weak self] in
+            do { try await Task.sleep(until: deadline, clock: .continuous) } catch { return }
+            guard let self, self.pendingScan, !self.busy else { return }
+            self.pendingScan = false
+            self.pendingSince = nil
+            self.scheduledScan = nil
+            self.scan(retry: false)
+        }
     }
     func run(_ label: String, _ action: @escaping () async throws -> Void) {
         guard !busy else { return }
@@ -130,22 +175,29 @@ import UserNotifications
             busy = false
             scanProgress = nil
             status = "Ready"
-            if pendingScan {
-                pendingScan = false
-                scan(retry: false)
-            }
+            if pendingScan { schedulePendingScan() }
         }
     }
     func scan(retry: Bool) {
         guard state.config.enabled else { return }
         guard !busy else {
-            if !retry { pendingScan = true }
+            if !retry { requestAutomaticScan() }
             return
         }
+        if retry {
+            scheduledScan?.cancel()
+            scheduledScan = nil
+            pendingScan = false
+            pendingSince = nil
+        }
         run("Checking Inbox…") {
-            let report = try JSONDecoder().decode(
-                ScanTotals.self, from: await self.request("scan", ["retry": retry]))
-            try await self.refresh()
+            let report = try await Self.decodeScan(
+                try await self.request("scan", ["retry": retry, "includeState": true]))
+            guard let updated = report.state else {
+                throw EngineFailure(
+                    "The scan completed without an updated queue. Check Inbox again.")
+            }
+            self.applyState(updated)
             if retry || report.filed + report.review + report.preview > 0 {
                 self.lastScanSummary =
                     "Inbox checked: \(report.filed) filed · \(report.review) for review · \(report.preview) dry runs · \(report.skipped) skipped"
@@ -201,8 +253,11 @@ import UserNotifications
         _ item: ReviewItem, confirmDuplicate: Bool = false, learn: Bool = false,
         keepOriginalName: Bool = false
     ) {
+        guard !busy else { return }
+        reviewQuietUntil = .now.advanced(by: ReviewScanTiming.quietPeriod)
         run("Checking destination…") {
-            _ = try await self.request(
+            defer { self.reviewQuietUntil = .now.advanced(by: ReviewScanTiming.quietPeriod) }
+            let response = try await self.request(
                 "approve",
                 [
                     "id": item.id, "proposal": item.proposal ?? "", "sender": item.sender,
@@ -213,7 +268,7 @@ import UserNotifications
                     "folder": item.folder,
                 ])
             let position = self.state.queue.firstIndex(where: { $0.id == item.id }) ?? 0
-            try await self.refresh()
+            self.applyState(try await Self.decodeState(response))
             if !self.state.queue.isEmpty {
                 let next =
                     self.state.config.dryRun
@@ -252,8 +307,8 @@ import UserNotifications
     }
     func undo(_ event: AuditEvent, reviewAfterUndo: Bool = false) {
         run("Restoring document…") {
-            _ = try await self.request("undo", ["id": event.id])
-            try await self.refresh()
+            let response = try await self.request("undo", ["id": event.id])
+            self.applyState(try await Self.decodeState(response))
             if reviewAfterUndo, !self.state.config.dryRun,
                 let restored = self.state.queue.first(where: {
                     $0.id == event.itemID && $0.state == "restored"
