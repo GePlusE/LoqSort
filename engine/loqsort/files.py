@@ -10,7 +10,7 @@ from pathlib import Path
 import stat
 
 from .privacy import Problem, identity
-from .volumes import local_folder
+from .volumes import SF_DATALESS, guard_cloud_path, local_folder, prevent_materialization
 
 CHANGED = "The document or folder changed. Scan the Inbox again."
 
@@ -21,13 +21,20 @@ def directory(path):
     path = Path(path)
     if not path.is_absolute() or ".." in path.parts:
         raise Problem("An archive location is invalid.")
+    guard_cloud_path(path)
+    prevent_materialization()
     flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
     fd = os.open("/", flags)
     try:
         for part in path.parts[1:]:
+            before = os.stat(part, dir_fd=fd, follow_symlinks=False)
+            if before.st_flags & SF_DATALESS:
+                raise Problem("Keep this folder downloaded in Finder before scanning.")
             next_fd = os.open(part, flags, dir_fd=fd)
             os.close(fd)
             fd = next_fd
+            if os.fstat(fd).st_flags & SF_DATALESS:
+                raise Problem("Keep this folder downloaded in Finder before scanning.")
         local_folder(path, fd)
         yield fd
     finally:
@@ -39,7 +46,7 @@ def fingerprint(path):
         with directory(path.parent) as parent:
             st = os.stat(path.name, dir_fd=parent, follow_symlinks=False)
             return identity(st) if stat.S_ISREG(st.st_mode) else None
-    except OSError:
+    except (OSError, Problem):
         return None
 
 
@@ -64,20 +71,26 @@ def absent(path):
 @contextlib.contextmanager
 def opened(parent, name, stamp):
     st = os.stat(name, dir_fd=parent, follow_symlinks=False)
-    if not stat.S_ISREG(st.st_mode) or identity(st) != stamp or st.st_flags & 0x40000000:
+    if st.st_flags & SF_DATALESS:
+        raise Problem("Download this document in Finder before scanning again.")
+    if not stat.S_ISREG(st.st_mode) or identity(st) != stamp:
         raise Problem(CHANGED)
     flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
     with os.fdopen(os.open(name, flags, dir_fd=parent), "rb") as f:
         fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
         current = os.fstat(f.fileno())
-        if identity(current) != stamp or st.st_ctime_ns != current.st_ctime_ns:
+        if (
+            identity(current) != stamp
+            or st.st_ctime_ns != current.st_ctime_ns
+            or current.st_flags & SF_DATALESS
+        ):
             raise Problem(CHANGED)
         yield f
 
 
 def stable_read(f, stamp, *, capture=False):
     before = os.fstat(f.fileno())
-    if identity(before) != stamp:
+    if identity(before) != stamp or before.st_flags & SF_DATALESS:
         raise Problem(CHANGED)
     f.seek(0)
     if capture:
@@ -94,7 +107,11 @@ def stable_read(f, stamp, *, capture=False):
             h.update(chunk)
         digest = h.hexdigest()
     after = os.fstat(f.fileno())
-    if identity(after) != stamp or before.st_ctime_ns != after.st_ctime_ns:
+    if (
+        identity(after) != stamp
+        or before.st_ctime_ns != after.st_ctime_ns
+        or after.st_flags & SF_DATALESS
+    ):
         raise Problem(CHANGED)
     return data, digest, after
 

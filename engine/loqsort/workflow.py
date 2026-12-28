@@ -12,6 +12,7 @@ from . import dates, local_model, statistics
 from .duplicates import duplicate_reason
 from .documents import office, office_timestamps
 from .evidence import evaluate, output_name, heading, ISSUER, DIRECTIVE, LATER
+from .volumes import filing_scope
 from .privacy import Problem, identity, mask, endpoint, model_name
 from .storage import EMPTY, EXTENSIONS
 from .files import (
@@ -507,11 +508,15 @@ def scan(store, retry, emit, classifier=None):
 
 def setup_draft(store, req):
     """Validate only the explicit setup choices; do not persist or enumerate files."""
-    if set(req) != {"inbox", "archive", "model", "endpoint"}:
+    required = {"inbox", "archive", "model", "endpoint"}
+    flags = {"allowSyncedInbox", "allowSyncedArchive"}
+    if not required <= set(req) <= required | flags:
         raise Problem("Choose both folders and a local model first.")
-    if any(not isinstance(req[k], str) or not req[k] for k in req):
+    if any(not isinstance(req[k], str) or not req[k] for k in required):
         raise Problem("Complete the folder and model choices.")
-    c = {**store.config, **req, "enabled": True}
+    if any(type(req.get(k, False)) is not bool for k in flags):
+        raise Problem("Confirm each iCloud folder explicitly.")
+    c = {**store.config, **{k: False for k in flags}, **req, "enabled": True}
     c["model"] = model_name(c["model"])
     endpoint(c["endpoint"])
     return c
@@ -521,7 +526,7 @@ def check_filing_folders(c):
     inbox, archive = Path(c["inbox"]), Path(c["archive"])
     if inbox == archive or inbox in archive.parents:
         raise Problem("Choose an Inbox separate from the archive root.")
-    with directory(archive) as a, directory(inbox) as i:
+    with filing_scope(c), directory(archive) as a, directory(inbox) as i:
         if os.fstat(a).st_dev != os.fstat(i).st_dev:
             raise Problem("Atomic filing needs the Inbox and archive on the same local volume.")
         if any(not os.access(path, os.R_OK | os.W_OK | os.X_OK) for path in (inbox, archive)):
@@ -593,7 +598,13 @@ def health(store, draft=None):
             if not os.access(c["inbox"], os.R_OK | os.W_OK):
                 raise Problem("Allow access to the Inbox in Finder.")
 
-    check("Filing folders", locations, "Inbox and archive are on the same local volume.")
+    check(
+        "Filing folders",
+        locations,
+        "Same local volume. iCloud folders explicitly allowed; downloaded files only."
+        if c.get("allowSyncedInbox") or c.get("allowSyncedArchive")
+        else "Inbox and archive are on the same local volume.",
+    )
     check(
         "Local journal",
         lambda: store.db.execute("SELECT 1"),

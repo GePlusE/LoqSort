@@ -82,6 +82,8 @@ import UserNotifications
         let previous = state.config
         state = try JSONDecoder().decode(EngineState.self, from: await request("state"))
         if previous.archive != state.config.archive || previous.inbox != state.config.inbox
+            || previous.allowSyncedInbox != state.config.allowSyncedInbox
+            || previous.allowSyncedArchive != state.config.allowSyncedArchive
             || !state.config.enabled
         {
             archiveStatistics = nil
@@ -273,6 +275,8 @@ import UserNotifications
                     [
                         "inbox": config.inbox, "archive": config.archive, "model": config.model,
                         "endpoint": config.endpoint,
+                        "allowSyncedInbox": config.allowSyncedInbox,
+                        "allowSyncedArchive": config.allowSyncedArchive,
                     ]))
         }
     }

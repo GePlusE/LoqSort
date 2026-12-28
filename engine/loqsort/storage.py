@@ -13,6 +13,7 @@ from .privacy import Locators, Problem, endpoint, mask, model_name
 from .prefix import validate_separator
 from .review_index import ReviewIndex
 from .statistics import filing_summary
+from .volumes import SF_DATALESS, filing_scope, prevent_materialization
 
 DEFAULT = dict(
     inbox=str(Path.home() / "Documents" / "Inbox"),
@@ -29,6 +30,8 @@ DEFAULT = dict(
     createPrefixFolders=False,
     reviewOnly=True,
     keepOriginalOnPrefix=False,
+    allowSyncedInbox=False,
+    allowSyncedArchive=False,
 )
 EXTENSIONS = {".pdf", ".docx", ".xlsx"}
 EMPTY = dict(
@@ -50,6 +53,7 @@ EMPTY = dict(
 
 class Store:
     def __init__(self, home):
+        prevent_materialization()
         home.mkdir(mode=0o700, parents=True, exist_ok=True)
         with directory(home.resolve()):
             pass
@@ -85,8 +89,11 @@ class Store:
             self.config.update(json.loads(self.loc.open(raw["settings"])))
             if "mappingIDs" in raw:
                 self.mapping_ids = json.loads(self.loc.open(raw["mappingIDs"]))
+        if self.config["allowSyncedInbox"] or self.config["allowSyncedArchive"]:
+            self.config["reviewOnly"] = True
         self.review_index = ReviewIndex(self)
-        self.recover()
+        with filing_scope(self.config):
+            self.recover()
 
     def close(self):
         self.db.close()
@@ -96,6 +103,11 @@ class Store:
         if not isinstance(changes, dict) or not set(changes) <= DEFAULT.keys():
             raise Problem("Unknown setting.")
         c = {**self.config, **changes}
+        # A previous consent must not follow a folder change unless the new
+        # request explicitly contains the new folder's acknowledgement.
+        for key, flag in (("inbox", "allowSyncedInbox"), ("archive", "allowSyncedArchive")):
+            if c[key] != self.config[key] and flag not in changes:
+                c[flag] = False
         endpoint(c["endpoint"])
         validate_separator(c["prefixSeparator"])
         c["model"] = model_name(c["model"])
@@ -113,15 +125,23 @@ class Store:
                     "createPrefixFolders",
                     "reviewOnly",
                     "keepOriginalOnPrefix",
+                    "allowSyncedInbox",
+                    "allowSyncedArchive",
                 )
             )
         ):
             raise Problem("Invalid filing settings.")
+        if c["allowSyncedInbox"] or c["allowSyncedArchive"]:
+            c["reviewOnly"] = True
         for key in ("archive", "inbox"):
             p = Path(c[key]).expanduser()
             if not p.is_absolute() or p.is_symlink():
                 raise Problem("Choose a regular local folder.")
             c[key] = str(p.resolve())
+        with filing_scope(c):
+            self._configure_folders(c)
+
+    def _configure_folders(self, c):
         inbox, archive = Path(c["inbox"]), Path(c["archive"])
         if inbox == archive or inbox in archive.parents:
             raise Problem("Choose an Inbox separate from the archive root.")
@@ -182,6 +202,8 @@ class Store:
                 "createPrefixFolders",
                 "reviewOnly",
                 "keepOriginalOnPrefix",
+                "allowSyncedInbox",
+                "allowSyncedArchive",
             )
         ):
             with self.db:
@@ -248,6 +270,7 @@ class Store:
                     for e in entries
                     if not e.name.startswith(".")
                     and e.is_dir(follow_symlinks=False)
+                    and not e.stat(follow_symlinks=False).st_flags & SF_DATALESS
                     and root / e.name != inbox
                     and root / e.name not in inbox.parents
                     and Path(e.name).suffix.lower()

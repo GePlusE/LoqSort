@@ -296,3 +296,35 @@ def test_frozen_original_name_with_unavailable_model(tmp_path):
     assert result["statistics"]["filed"] == result["statistics"]["undone"] == 1
     assert result["statistics"]["netFiled"] == result["statistics"]["name_kept"] == 0
     assert cli("archive-statistics", {"confirmed": True}) == initial
+
+
+def test_frozen_icloud_preferences_require_review(tmp_path):
+    """Use a fake home and local simulated iCloud path, never a live sync provider."""
+    binary = Path(APP).resolve() / "Contents/MacOS/loqsort-engine"
+    home = tmp_path.resolve() / "fake-home"
+    env = {**os.environ, "HOME": str(home), "LOQSORT_HOME": str(tmp_path / "icloud-fixture-state")}
+
+    def cli(cmd, req, success=True):
+        p = subprocess.run(
+            [binary, cmd], input=json.dumps(req).encode(), capture_output=True, env=env, timeout=30
+        )
+        frames = [json.loads(line) for line in p.stdout.splitlines()]
+        if success:
+            assert p.returncode == 0 and frames[-1]["ok"], frames[-1]
+            return frames[-1]["data"]
+        assert p.returncode != 0 and not frames[-1]["ok"], frames[-1]
+        return frames[-1]["error"]
+
+    inbox = home / "Library" / "Mobile Documents" / "com~apple~CloudDocs" / "Inbox"
+    archive = home / "Documents"
+    inbox.mkdir(parents=True)
+    archive.mkdir()
+    before = cli("state", {})["config"]
+    assert not before["allowSyncedInbox"] and not before["allowSyncedArchive"]
+    request = {**before, "inbox": str(inbox), "archive": str(archive), "reviewOnly": False}
+    assert "Allow this iCloud" in cli("complete-setup", request, success=False)
+    assert not cli("state", {})["config"]["enabled"]
+    result = cli("complete-setup", {**request, "allowSyncedInbox": True})["config"]
+    assert result["allowSyncedInbox"] and not result["allowSyncedArchive"]
+    assert result["reviewOnly"] and result["dryRun"]
+    assert cli("state", {})["config"] == result

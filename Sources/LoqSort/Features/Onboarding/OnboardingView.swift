@@ -73,6 +73,8 @@ struct OnboardingView: View {
             draft.inbox = ""
             draft.archive = ""
             draft.model = ""
+            draft.allowSyncedInbox = false
+            draft.allowSyncedArchive = false
         }
         draft.dryRun = true
         draft.reviewOnly = true
@@ -121,11 +123,17 @@ struct OnboardingView: View {
                 config.model = options.recommended ?? ""
             }
         }
-        .onChange(of: config.inbox) { invalidateCheck() }
+        .onChange(of: config.inbox) {
+            config.allowSyncedInbox = false
+            invalidateCheck()
+        }
         .onChange(of: config.archive) {
+            config.allowSyncedArchive = false
             buildReference = false
             invalidateCheck()
         }
+        .onChange(of: config.allowSyncedInbox) { invalidateCheck() }
+        .onChange(of: config.allowSyncedArchive) { invalidateCheck() }
         .onChange(of: config.model) { invalidateCheck() }
         .onChange(of: config.endpoint) { invalidateCheck() }
         .sheet(isPresented: $advanced) {
@@ -275,11 +283,12 @@ struct OnboardingView: View {
                 "The local journal retains filing metadata and history; file locations are encrypted. Archive learning is optional and requires separate consent.",
                 "lock.document")
             note(
-                "Choose folders outside cloud sync. LoqSort cannot control other apps or backup services on your Mac.",
+                "Local-only folders offer the most privacy. You can explicitly allow iCloud Drive per folder; Apple may sync its contents. LoqSort cannot control sync or backups.",
                 "info.circle")
         case .inbox:
             Text("A folder for new documents").font(.title2.weight(.semibold))
             folderCard("Inbox", path: $config.inbox, symbol: "tray")
+            iCloudConsent("Inbox", allowed: $config.allowSyncedInbox)
             feature(
                 "Start small",
                 "For the first run, put copies of a few representative documents here. Keep the originals somewhere safe.",
@@ -291,6 +300,7 @@ struct OnboardingView: View {
         case .archive:
             Text("Your existing filing system").font(.title2.weight(.semibold))
             folderCard("Archive", path: $config.archive, symbol: "folder")
+            iCloudConsent("Archive", allowed: $config.allowSyncedArchive)
             feature(
                 "Keep your folders",
                 "Use an existing local folder with subfolders for your filing destinations. LoqSort uses first-level folders.",
@@ -300,7 +310,7 @@ struct OnboardingView: View {
                 "In a later step you can choose to build suggestions from previously filed documents. This does not move them.",
                 "books.vertical")
             note(
-                "The Inbox and archive must be on the same local disk. Avoid Dropbox, iCloud Drive and other synced locations.",
+                "Both folders must be on the same local disk. Other cloud providers and network disks are not supported.",
                 "externaldrive")
         case .model:
             Text("Choose your own local AI").font(.title2.weight(.semibold))
@@ -435,6 +445,9 @@ struct OnboardingView: View {
                 summaryRow("Archive", config.archive)
                 summaryRow("Local model", config.model)
                 summaryRow("Filing mode", "Dry run · Manual review required")
+                if config.hasSyncedFolderConsent {
+                    summaryRow("iCloud Drive", "Downloaded files only · Apple syncs separately")
+                }
                 summaryRow(
                     "Archive reference",
                     buildReference ? "Build locally with your consent" : "Skip for now")
@@ -491,6 +504,16 @@ struct OnboardingView: View {
         .background(theme.tint.opacity(0.07), in: .rect(cornerRadius: 12))
     }
 
+    private func iCloudConsent(_ title: String, allowed: Binding<Bool>) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Toggle("Allow iCloud Drive for this \(title)", isOn: allowed)
+            Text(
+                "Apple may sync files. LoqSort reads downloaded files only and requires manual review. Use Keep Downloaded in Finder."
+            )
+            .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
     private func folderCard(_ title: String, path: Binding<String>, symbol: String) -> some View {
         HStack(spacing: 12) {
             Image(systemName: symbol).font(.title2).foregroundStyle(theme.text)
@@ -537,6 +560,8 @@ struct OnboardingView: View {
             && checkedChoices.map {
                 $0.inbox == config.inbox && $0.archive == config.archive
                     && $0.model == config.model && $0.endpoint == config.endpoint
+                    && $0.allowSyncedInbox == config.allowSyncedInbox
+                    && $0.allowSyncedArchive == config.allowSyncedArchive
             } == true
     }
 

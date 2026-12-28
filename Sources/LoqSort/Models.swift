@@ -38,6 +38,9 @@ struct FilingConfig: Codable, Equatable {
     var createPrefixFolders = false
     var reviewOnly = true
     var keepOriginalOnPrefix = false
+    var allowSyncedInbox = false
+    var allowSyncedArchive = false
+    var hasSyncedFolderConsent: Bool { allowSyncedInbox || allowSyncedArchive }
 }
 struct FolderSuggestion: Codable, Hashable, Identifiable {
     let folder: String

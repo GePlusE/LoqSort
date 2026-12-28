@@ -13,6 +13,7 @@ from loqsort.workflow import approve, health, scan, extract, setup_draft, check_
 from loqsort.review_index import build_reference
 from loqsort.files import folder_id
 from loqsort.statistics import archive_summary
+from loqsort.volumes import filing_scope
 
 
 def emit(value):
@@ -20,6 +21,11 @@ def emit(value):
 
 
 def dispatch(store, command, req):
+    with filing_scope(store.config):
+        return _dispatch(store, command, req)
+
+
+def _dispatch(store, command, req):
     if command == "state":
         return store.state()
     if command == "configure":
@@ -37,7 +43,17 @@ def dispatch(store, command, req):
     elif command == "complete-setup":
         if store.config["enabled"]:
             raise Problem("Setup is already complete.")
-        choices = {k: req.get(k) for k in ("inbox", "archive", "model", "endpoint")}
+        choices = {
+            k: req.get(k)
+            for k in (
+                "inbox",
+                "archive",
+                "model",
+                "endpoint",
+                "allowSyncedInbox",
+                "allowSyncedArchive",
+            )
+        }
         draft = setup_draft(store, choices)
         check_filing_folders(draft)
         if set(req) != set(store.config):
@@ -105,7 +121,8 @@ def dispatch(store, command, req):
         store.event("", "Ollama setup", "", "Opening the download page was confirmed.")
     else:
         raise Problem("Unknown engine command.")
-    return store.state()
+    with filing_scope(store.config):
+        return store.state()
 
 
 def main():

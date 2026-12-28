@@ -33,7 +33,17 @@ public actor PDFThumbnailLoader {
 
     public static func readLocalPDF(path: String, expectedStamp: String, maximumBytes: Int) -> Data?
     {
-        guard path.hasPrefix("/"), !expectedStamp.isEmpty else { return nil }
+        guard path.hasPrefix("/"), !expectedStamp.isEmpty,
+            setiopolicy_np(
+                IOPOL_TYPE_VFS_MATERIALIZE_DATALESS_FILES, IOPOL_SCOPE_PROCESS,
+                IOPOL_MATERIALIZE_DATALESS_FILES_OFF) == 0,
+            getiopolicy_np(IOPOL_TYPE_VFS_MATERIALIZE_DATALESS_FILES, IOPOL_SCOPE_PROCESS)
+                == IOPOL_MATERIALIZE_DATALESS_FILES_OFF
+        else { return nil }
+        var entry = stat()
+        guard lstat(path, &entry) == 0, entry.st_flags & UInt32(SF_DATALESS) == 0 else {
+            return nil
+        }
         let fd = open(path, O_RDONLY | O_NONBLOCK | O_NOFOLLOW_ANY)
         guard fd >= 0 else { return nil }
         let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)

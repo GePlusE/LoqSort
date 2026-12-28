@@ -1,5 +1,5 @@
 {
-  "config":{"inbox":"/Users/demo/Documents/Inbox","archive":"/Users/demo/Documents","senderFolders":{},"minYear":1990,"threshold":0.9,"dryRun":true,"enabled":true,"notifications":false,"prefixSeparator":"__","createPrefixFolders":false,"endpoint":"http://127.0.0.1:11459","model":"gemma4:12b-it-q4_K_M","reviewOnly":true,"keepOriginalOnPrefix":false},
+  "config":{"inbox":"/Users/demo/Documents/Inbox","archive":"/Users/demo/Documents","senderFolders":{},"minYear":1990,"threshold":0.9,"dryRun":true,"enabled":true,"notifications":false,"prefixSeparator":"__","createPrefixFolders":false,"endpoint":"http://127.0.0.1:11459","model":"gemma4:12b-it-q4_K_M","reviewOnly":true,"keepOriginalOnPrefix":false,"allowSyncedInbox":false,"allowSyncedArchive":false},
   "referenceCount":515,
   "folders":["AOK","Hausverwaltung","Telekom"],
   "queue":[

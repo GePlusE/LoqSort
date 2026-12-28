@@ -25,7 +25,16 @@ final class InboxWatcher {
     }
 
     private func attach(path: String, scan: @escaping @MainActor () -> Void) {
-        let fd = open(path, O_EVTONLY | O_NOFOLLOW)
+        guard
+            setiopolicy_np(
+                IOPOL_TYPE_VFS_MATERIALIZE_DATALESS_FILES, IOPOL_SCOPE_PROCESS,
+                IOPOL_MATERIALIZE_DATALESS_FILES_OFF) == 0,
+            getiopolicy_np(IOPOL_TYPE_VFS_MATERIALIZE_DATALESS_FILES, IOPOL_SCOPE_PROCESS)
+                == IOPOL_MATERIALIZE_DATALESS_FILES_OFF
+        else { return }
+        var info = stat()
+        guard lstat(path, &info) == 0, info.st_flags & UInt32(SF_DATALESS) == 0 else { return }
+        let fd = open(path, O_EVTONLY | O_NOFOLLOW_ANY)
         guard fd >= 0 else { return }
         let events = DispatchSource.makeFileSystemObjectSource(
             fileDescriptor: fd, eventMask: [.write, .rename, .delete, .extend], queue: .main)

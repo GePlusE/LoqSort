@@ -54,7 +54,15 @@ struct PreferencesView: View {
             Form {
                 Section("Folders") {
                     location("Inbox", $config.inbox)
+                    Toggle("Allow iCloud Drive for this Inbox", isOn: $config.allowSyncedInbox)
+                        .disabled(model.busy)
                     location("Archive", $config.archive)
+                    Toggle("Allow iCloud Drive for this Archive", isOn: $config.allowSyncedArchive)
+                        .disabled(model.busy)
+                    Text(
+                        "Apple may sync those folders independently of LoqSort. Only already downloaded files are processed; manual review is required. Other cloud providers remain blocked."
+                    )
+                    .font(.caption).foregroundStyle(.secondary)
                     Text("Archive destinations are first-level folders.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
@@ -99,7 +107,8 @@ struct PreferencesView: View {
                 }
                 Section("Filing") {
                     Toggle("Dry run", isOn: $config.dryRun).disabled(model.busy).id("filing")
-                    Toggle("Require manual review", isOn: $config.reviewOnly).disabled(model.busy)
+                    Toggle("Require manual review", isOn: $config.reviewOnly)
+                        .disabled(model.busy || config.hasSyncedFolderConsent)
                     Text(
                         "Learned and similar-document suggestions never authorize automatic filing."
                     )
@@ -189,7 +198,15 @@ struct PreferencesView: View {
                     .disabled(model.busy || config == model.state.config)
             }.padding(16)
         }
+        .onChange(of: config.inbox) { config.allowSyncedInbox = false }
+        .onChange(of: config.allowSyncedInbox) {
+            if config.hasSyncedFolderConsent { config.reviewOnly = true }
+        }
+        .onChange(of: config.allowSyncedArchive) {
+            if config.hasSyncedFolderConsent { config.reviewOnly = true }
+        }
         .onChange(of: config.archive) {
+            config.allowSyncedArchive = false
             config.senderFolders = [:]
             destination = ""
         }
@@ -200,7 +217,7 @@ struct PreferencesView: View {
                     build ? "Read the curated archive locally?" : "Forget the local reference?"),
                 message: Text(
                     build
-                        ? "LoqSort samples the saved archive on this Mac. No data leaves the Mac; no documents are moved. Use only a manually curated archive. This may take several minutes. Check Inbox again afterward."
+                        ? "LoqSort samples downloaded documents on this Mac. No reference data is sent to an AI provider; no documents are moved. Use only a manually curated archive. This may take several minutes. Check Inbox again afterward."
                         : "Deletes reference examples and confirmed learning for this archive. Your documents are not changed."
                 ),
                 primaryButton: .default(Text(build ? "Build Reference" : "Forget")) {

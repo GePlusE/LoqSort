@@ -67,7 +67,7 @@ The signed local build is written to `dist/LoqSort.app`. No files are installed 
 
 ### First run
 
-1. Choose a local Inbox and an existing archive (outside cloud-provider locations), then choose a local model. Set up Ollama and download weights only if you approve the explicit installation action.
+1. Choose a local Inbox and an existing archive, then choose a local model. If you already use iCloud Drive, explicitly allow it per folder; only downloaded files are processed, Apple sync remains separate, and manual review is required. Set up Ollama and download weights only if you approve the explicit installation action.
 2. Optionally build a local reference from a manually curated archive. This is separate from folder setup and requires your confirmation.
 3. Keep **Dry run** and **Require manual review** enabled. Add copies of documents to the Inbox, run **Check Inbox**, and inspect suggested destinations and names in Review Queue.
 4. When ready to actually file copies, turn off Dry run while leaving manual review enabled. Approve each document, optionally using **File & Learn**. **History → Undo** restores the original filename and location when the archived file has not changed.

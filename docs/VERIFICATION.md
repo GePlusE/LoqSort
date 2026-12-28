@@ -14,3 +14,10 @@ A clean macOS build was checked with Python 3.11, Swift 6.2 and a locally instal
 The final branding build retains the identical tested reader and frozen engine; UI checks were rerun with the selected icon and accent. Code formatting and lint checks pass. The local bundle signature verifies. A transient reader failure in an overlapping build/test run did not recur in the sequential rerun; the packaged tests and snapshot checks should run separately.
 
 These regression checks are not a claim of accuracy on personal documents, or readiness for unattended use. Fresh-machine installation, distribution signing/notarization and independent prospective document validation remain release gates. The actual archive and personal benchmark material are not part of this source repository.
+
+## Optional iCloud Drive folders (2026-12-28)
+
+- 219 Python source tests passed, including nine synthetic iCloud tests; four pre-existing optional packaged tests skipped in the source run.
+- Four existing packaged integration tests passed with the local Gemma runtime and fictional documents. An additional packaged test passed against the installed app using a fake home directory and simulated iCloud Drive paths: default denial, explicit Inbox consent, safe review defaults and persistence.
+- Three Swift tests, 45 app fixture self-tests, 48 synthetic light/dark/compact snapshots and layout checks passed. No live personal iCloud folder was accessed by these tests.
+- The developer API for dataless-file materialization (Apple TN3150) and per-entry flags prevent LoqSort's own automatic hydration; the separate macOS/iCloud sync service is outside the app's control. The synthetic tests do not establish the behavior of a live iCloud provider; confirm the user's selected folders in Health Check and start with a dry run and backups.
