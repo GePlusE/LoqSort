@@ -1,0 +1,7 @@
+LoqSort
+
+The macOS application scaffold and portions of its build and UI verification tooling are adapted from BAMA, Copyright (c) 2026 Dave Ebbelaar, under the MIT License. The complete notice is retained in LICENSES/BAMA-MIT.txt.
+
+Third-party packages retain their respective licenses. The build collects the pinned classifier dependencies' license notices in the application bundle. Model weights are not part of this repository and have their own terms.
+
+The original LoqSort code is licensed under GPL-3.0-only; see LICENSE. Rights and notices for incorporated third-party materials are preserved. See docs/LICENSING.md for the component inventory and outstanding binary-distribution requirements. No model weights or Ollama binaries are distributed with this source repository.

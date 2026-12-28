@@ -1,0 +1,326 @@
+import AppKit
+import LoqSortKit
+import ServiceManagement
+import SwiftUI
+import UserNotifications
+
+@Observable final class AppModel {
+    @ObservationIgnored static let shared = AppModel()
+    var state = EngineState()
+    var page: Page = .review
+    var selection: String?
+    var previewItem: ReviewItem?
+    var checks: [Check] = []
+    var ollamaVersionComparison: OllamaVersionComparison?
+    var busy = false
+    var status = "Ready"
+    var snapshotOnboardingStep: SetupStep?
+    var setupChecks: [Check] = []
+    var modelOptions: LocalModelOptions?
+    var archiveStatistics: ArchiveStatistics?
+    var archiveStatisticsError: String?
+    var archiveCountedAt: Date?
+    var countingArchive = false
+    var scanProgress: ScanProgress?
+    var lastScanSummary: String?
+    @ObservationIgnored private var operationID: UUID?
+    var issue: String?
+    var ready = false
+    var startupFailure: String?
+    var loginEnabled = SMAppService.mainApp.status == .enabled
+    let fixture =
+        ProcessInfo.processInfo.environment["APP_SNAPSHOT"] != nil
+        || CommandLine.arguments.contains("--selftest")
+    @ObservationIgnored private var stub: FixtureEngine?
+    @ObservationIgnored private var watcher = InboxWatcher()
+    @ObservationIgnored private var pendingScan = false
+
+    func request(_ command: String, _ body: [String: Any] = [:]) async throws -> Data {
+        if fixture {
+            if let stub { return try stub.request(command, body) }
+            let created = try FixtureEngine()
+            stub = created
+            return try created.request(command, body)
+        }
+        guard
+            let binary = Bundle.main.executableURL?.deletingLastPathComponent()
+                .appendingPathComponent(
+                    "loqsort-engine")
+        else {
+            throw EngineFailure("The bundled engine is missing.")
+        }
+        let currentID = operationID
+        return try await EngineProcess.request(
+            binary: binary, command: command,
+            input: JSONSerialization.data(withJSONObject: body),
+            scanProgress: { [weak self] update in
+                Task { @MainActor in
+                    guard let self, ["scan", "build-reference"].contains(command), self.busy,
+                        self.operationID == currentID,
+                        currentID != nil,
+                        self.scanProgress.map({
+                            update.total == $0.total && update.checked >= $0.checked
+                        })
+                            ?? true
+                    else { return }
+                    self.scanProgress = update
+                    self.status =
+                        "\(command == "scan" ? "Checking Inbox" : "Building local reference"): \(update.checked)/\(update.total)"
+                }
+            },
+            progress: { [weak self] _ in
+                Task { @MainActor in
+                    guard let self, self.busy, self.operationID == currentID, currentID != nil
+                    else {
+                        return
+                    }
+                    if self.scanProgress == nil { self.status = "Reading documents…" }
+                }
+            })
+    }
+    func refresh() async throws {
+        let previous = state.config
+        state = try JSONDecoder().decode(EngineState.self, from: await request("state"))
+        if previous.archive != state.config.archive || previous.inbox != state.config.inbox
+            || !state.config.enabled
+        {
+            archiveStatistics = nil
+            archiveCountedAt = nil
+            archiveStatisticsError = nil
+        }
+        if !state.queue.contains(where: { $0.id == selection }) {
+            selection = state.queue.first?.id
+        }
+    }
+    func start() async {
+        startupFailure = nil
+        do {
+            try await refresh()
+            ready = true
+            if state.config.enabled { watch() }
+        } catch { startupFailure = error.localizedDescription }
+    }
+    func watch() {
+        guard !fixture else { return }
+        watcher.start(path: state.config.inbox) { [weak self] in self?.scan(retry: false) }
+    }
+    func run(_ label: String, _ action: @escaping () async throws -> Void) {
+        guard !busy else { return }
+        busy = true
+        operationID = UUID()
+        scanProgress = nil
+        status = label
+        Task {
+            do { try await action() } catch { issue = error.localizedDescription }
+            operationID = nil
+            busy = false
+            scanProgress = nil
+            status = "Ready"
+            if pendingScan {
+                pendingScan = false
+                scan(retry: false)
+            }
+        }
+    }
+    func scan(retry: Bool) {
+        guard state.config.enabled else { return }
+        guard !busy else {
+            if !retry { pendingScan = true }
+            return
+        }
+        run("Checking Inbox…") {
+            let report = try JSONDecoder().decode(
+                ScanTotals.self, from: await self.request("scan", ["retry": retry]))
+            try await self.refresh()
+            if retry || report.filed + report.review + report.preview > 0 {
+                self.lastScanSummary =
+                    "Inbox checked: \(report.filed) filed · \(report.review) for review · \(report.preview) dry runs · \(report.skipped) skipped"
+            }
+            if self.state.config.notifications && !self.fixture
+                && report.filed + report.review + report.preview > 0
+            {
+                let note = UNMutableNotificationContent()
+                note.title = "Inbox checked"
+                note.body =
+                    "\(report.filed) filed · \(report.review) for review · \(report.preview) dry runs"
+                try? await UNUserNotificationCenter.current().add(
+                    .init(identifier: UUID().uuidString, content: note, trigger: nil))
+            }
+        }
+    }
+    func save(
+        _ config: FilingConfig, completingSetup: Bool = false, buildInitialReference: Bool = false
+    ) {
+        run("Saving settings…") {
+            let data = try JSONEncoder().encode(config)
+            let fields = try JSONSerialization.jsonObject(with: data) as? [String: Any] ?? [:]
+            _ = try await self.request(completingSetup ? "complete-setup" : "configure", fields)
+            let firstRun = !self.state.config.enabled
+            try await self.refresh()
+            self.checks = []
+            self.ollamaVersionComparison = nil
+            if config.enabled {
+                if firstRun { self.page = .review }
+                if completingSetup && firstRun && buildInitialReference {
+                    // Setup consent is explicit and false by default. Never start the
+                    // watcher during construction of the selected reference.
+                    self.status = "Building local reference…"
+                    do {
+                        _ = try await self.request("build-reference", ["confirmed": true])
+                        try await self.refresh()
+                    } catch {
+                        self.issue =
+                            "Setup saved, but the local reference could not be built. You can try again in Settings. "
+                            + error.localizedDescription
+                    }
+                }
+                self.watch()
+            }
+            if config.notifications && !self.fixture {
+                _ = try await UNUserNotificationCenter.current().requestAuthorization(options: [
+                    .alert, .sound,
+                ])
+            }
+        }
+    }
+    func approve(
+        _ item: ReviewItem, confirmDuplicate: Bool = false, learn: Bool = false,
+        keepOriginalName: Bool = false
+    ) {
+        run("Checking destination…") {
+            _ = try await self.request(
+                "approve",
+                [
+                    "id": item.id, "proposal": item.proposal ?? "", "sender": item.sender,
+                    "kind": item.kind,
+                    "confirmDuplicate": confirmDuplicate, "learn": learn,
+                    "keepOriginalName": keepOriginalName, "date": item.date,
+                    "description": item.description,
+                    "folder": item.folder,
+                ])
+            let position = self.state.queue.firstIndex(where: { $0.id == item.id }) ?? 0
+            try await self.refresh()
+            if !self.state.queue.isEmpty {
+                let next =
+                    self.state.config.dryRun
+                    ? (position + 1) % self.state.queue.count
+                    : min(position, self.state.queue.count - 1)
+                self.selection = self.state.queue[next].id
+            }
+        }
+    }
+    func selectAdjacent(_ delta: Int) {
+        guard let index = state.queue.firstIndex(where: { $0.id == selection }) else { return }
+        let next = index + delta
+        if state.queue.indices.contains(next) { selection = state.queue[next].id }
+    }
+    func buildReference() {
+        run("Building local reference…") {
+            _ = try await self.request("build-reference", ["confirmed": true])
+            try await self.refresh()
+        }
+    }
+    func clearReference() {
+        run("Forgetting local reference…") {
+            _ = try await self.request("clear-reference", ["confirmed": true])
+            try await self.refresh()
+        }
+    }
+    func undo(_ event: AuditEvent) {
+        run("Restoring document…") {
+            _ = try await self.request("undo", ["id": event.id])
+            try await self.refresh()
+        }
+    }
+    func countArchive() {
+        guard !busy, state.config.enabled else { return }
+        countingArchive = true
+        archiveStatisticsError = nil
+        run("Counting archive…") {
+            defer { self.countingArchive = false }
+            do {
+                self.archiveStatistics = try JSONDecoder().decode(
+                    ArchiveStatistics.self,
+                    from: await self.request("archive-statistics", ["confirmed": true]))
+                self.archiveCountedAt = Date()
+            } catch {
+                self.archiveStatisticsError =
+                    "Unable to count the local archive. Check the folder and permissions."
+            }
+        }
+    }
+    func health() {
+        run("Checking local components…") {
+            self.checks = try JSONDecoder().decode([Check].self, from: await self.request("health"))
+            self.ollamaVersionComparison = nil
+            try await self.refresh()
+        }
+    }
+    func inspectModels() {
+        run("Checking local hardware and models…") {
+            self.modelOptions = try JSONDecoder().decode(
+                LocalModelOptions.self,
+                from: await self.request("model-options"))
+        }
+    }
+    func checkSetup(_ config: FilingConfig) {
+        run("Checking this Mac…") {
+            self.setupChecks = []
+            self.setupChecks = try JSONDecoder().decode(
+                [Check].self,
+                from: await self.request(
+                    "setup-check",
+                    [
+                        "inbox": config.inbox, "archive": config.archive, "model": config.model,
+                        "endpoint": config.endpoint,
+                    ]))
+        }
+    }
+    func checkOllamaUpdates() {
+        run("Checking the latest Ollama release…") {
+            self.ollamaVersionComparison = nil
+            self.ollamaVersionComparison = try JSONDecoder().decode(
+                OllamaVersionComparison.self,
+                from: await self.request("ollama-version-check", ["confirmed": true]))
+        }
+    }
+    func onlineSetup(
+        download: Bool, model: String, endpoint: String? = nil, refreshModels: Bool = false
+    ) {
+        run(download ? "Downloading model…" : "Opening Ollama setup…") {
+            var fields: [String: Any] = ["confirmed": true, "model": model]
+            if let endpoint { fields["endpoint"] = endpoint }
+            _ = try await self.request(download ? "download" : "setup-page", fields)
+            if !download && !self.fixture {
+                NSWorkspace.shared.open(URL(string: "https://ollama.com/download/mac")!)
+            }
+            try await self.refresh()
+            self.checks = []
+            self.setupChecks = []
+            self.ollamaVersionComparison = nil
+            if refreshModels && download {
+                self.modelOptions = try JSONDecoder().decode(
+                    LocalModelOptions.self,
+                    from: await self.request("model-options"))
+            }
+        }
+    }
+    func setLogin(_ enable: Bool) {
+        guard !busy else { return }
+        guard !fixture else {
+            loginEnabled = enable
+            return
+        }
+        do {
+            if enable {
+                try SMAppService.mainApp.register()
+            } else {
+                try SMAppService.mainApp.unregister()
+            }
+            if SMAppService.mainApp.status == .requiresApproval {
+                SMAppService.openSystemSettingsLoginItems()
+            }
+        } catch { issue = error.localizedDescription }
+        loginEnabled = SMAppService.mainApp.status == .enabled
+    }
+}

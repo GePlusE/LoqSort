@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>com.loqsort.local</string>
+<key>CFBundleName</key><string>LoqSort</string>
+<key>CFBundleDisplayName</key><string>LoqSort</string>
+<key>CFBundleExecutable</key><string>LoqSort</string>
+<key>CFBundleIconFile</key><string>AppIcon</string>
+<key>CFBundleIconName</key><string>AppIcon</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleShortVersionString</key><string>0.1</string>
+<key>CFBundleVersion</key><string>__BUILD__</string>
+<key>LSMinimumSystemVersion</key><string>26.0</string>
+<key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
+<key>NSHighResolutionCapable</key><true/>
+<key>LSUIElement</key><true/>
+<key>NSDocumentsFolderUsageDescription</key><string>LoqSort reads the Inbox and files approved documents in your archive.</string>
+<key>NSPrincipalClass</key><string>NSApplication</string>
+</dict></plist>

@@ -1,0 +1,32 @@
+[
+  {
+    "name": "Apple Vision",
+    "ok": true,
+    "detail": "On-device PDF reading and English/German text recognition."
+  },
+  {
+    "name": "Ollama installation",
+    "ok": true,
+    "detail": "Installed version: 0.40.26"
+  },
+  {
+    "name": "Model weights",
+    "ok": true,
+    "detail": "gemma4:12b-it-q4_K_M — verified local GGUF weights."
+  },
+  {
+    "name": "Private inference",
+    "ok": true,
+    "detail": "Model metadata verified in private Ollama. Internet blocked. Model loading is tested during document processing."
+  },
+  {
+    "name": "Filing folders",
+    "ok": true,
+    "detail": "Inbox and archive are on the same local volume."
+  },
+  {
+    "name": "Local journal",
+    "ok": true,
+    "detail": "SQLite on this Mac. Sensitive file locations encrypted."
+  }
+]
