@@ -47,6 +47,15 @@ enum Snapshot {
                     model.state.statistics = FilingStatistics()
                     try? await Task.sleep(for: .milliseconds(300))
                     await capture(to: "\(directory)/statistics-empty-\(mode).png", window: window)
+                    model.state.statistics = FilingStatistics(
+                        filed: 10, netFiled: 10, tracked: 10, manual: 10)
+                    try? await Task.sleep(for: .milliseconds(300))
+                    await capture(to: "\(directory)/statistics-manual-\(mode).png", window: window)
+                    model.state.statistics = FilingStatistics(
+                        filed: 10, netFiled: 10, tracked: 10, automatic: 10)
+                    try? await Task.sleep(for: .milliseconds(300))
+                    await capture(
+                        to: "\(directory)/statistics-automatic-\(mode).png", window: window)
                     model.state.statistics = saved
                 }
                 if page == .settings {
@@ -92,6 +101,16 @@ enum Snapshot {
             model.state.config.enabled = true
         }
         if selected != nil {
+            if selected?.contains(Page.statistics.rawValue) == true {
+                NSApp.appearance = NSAppearance(named: .aqua)
+                window.appearance = NSApp.appearance
+                window.setContentSize(NSSize(width: 860, height: 620))
+                model.page = .statistics
+                model.countArchive()
+                while model.busy { try? await Task.sleep(for: .milliseconds(40)) }
+                try? await Task.sleep(for: .milliseconds(300))
+                await capture(to: "\(directory)/statistics-compact.png", window: window)
+            }
             NSApp.terminate(nil)
             return
         }

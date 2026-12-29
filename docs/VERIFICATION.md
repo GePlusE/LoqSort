@@ -37,3 +37,9 @@ These regression checks are not a claim of accuracy on personal documents, or re
 - 241 Python source tests, two targeted frozen-bundle tests, six Swift tests, 69 application fixture checks, and eight layout checks passed. Six optional packaged tests were skipped during the source-only run. Light and dark Settings and onboarding snapshots were also inspected.
 - Three synthetic review runs on an initial set of 150 fictional DOCX documents, 68 folders and 1,000 encrypted reference examples: median time for approval and refreshed state decreased from 3.335 s to 1.480 s; median inbox scan with refreshed state decreased from 4.181 s to 1.773 s. The improved pass used the remaining 147 documents and 1,003 references after three synthetic approvals. These are local engine timings, not human interaction timings or measurements on personal PDFs. File identity, duplicate checks and learning validation remain in place.
 - First setup still enables dry run and manual review. Explicitly enabling automatic filing in Settings requires confirmation; opted-in iCloud folders no longer force manual review indefinitely. The synthetic tests do not establish behavior on live iCloud-synced files. Keep backups and check filing outcomes before unattended use.
+
+## Automatic and manual filing breakdown (2026-12-29)
+
+- The Statistics view uses existing local journal counters to show net automatic and manual filings, with a separate unknown category for older untracked events. Restored moves do not contribute to the ring.
+- Eleven statistics tests and six Swift tests passed, including a mixed automatic/manual/legacy journal and Undo. The fixture self-test and eleven light, dark and compact layout checks passed; the snapshots cover empty, mixed, all-manual and all-automatic states.
+- This UI-only build retains the previous signed engine and reader byte-for-byte. No personal archive or application journal was opened for testing.

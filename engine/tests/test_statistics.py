@@ -185,3 +185,30 @@ def test_archive_count_explicit_limit_and_disabled(store, monkeypatch):
     assert statistics.archive_summary(store.config)["partial"]
     with pytest.raises(Problem):
         statistics.archive_summary(dict(store.config, enabled=False))
+
+
+def test_filing_breakdown_partitions_net_moves(store, add_doc):
+    add_doc("Automatic.docx")
+    assert run(store, PROPOSAL)["filed"] == 1
+    automatic_event = next(e["id"] for e in store.state()["history"] if e["canUndo"])
+    _, item = review(store, add_doc, "Manual.docx", data=office_bytes(lines=["Other fixture"]))
+    approve(store, dict(item, folder="AOK", keepOriginalName=True))
+
+    source = add_doc("Legacy.docx", office_bytes(lines=["Legacy fixture"]))
+    dest = Path(store.config["archive"]) / "Telekom" / source.name
+    stamp = fingerprint(source)
+    store.move(
+        store.source_id(source),
+        source,
+        dest,
+        stamp,
+        content_digest(source, stamp),
+        (folder_id(source.parent), folder_id(dest.parent)),
+    )
+
+    s = summarize(store)
+    assert (s["automatic"], s["manual"], s["legacy"], s["netFiled"]) == (1, 1, 1, 3)
+    store.undo(automatic_event)
+    s = summarize(store)
+    assert (s["automatic"], s["manual"], s["legacy"], s["netFiled"]) == (0, 1, 1, 2)
+    assert s["filed"] == 3 and s["undone"] == 1

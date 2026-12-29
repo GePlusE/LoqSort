@@ -23,8 +23,13 @@ struct StatisticsView: View {
                 HStack(alignment: .top, spacing: Space.lg) {
                     feedback
                         .frame(minWidth: 320, maxWidth: .infinity, alignment: .leading)
-                    archiveOverview
-                        .frame(minWidth: 240, maxWidth: .infinity, alignment: .leading)
+                    VStack(alignment: .leading, spacing: Space.xxl) {
+                        FilingBreakdownView(stats: stats)
+                            .gridProbe("stats-breakdown", area: "", edge: "=stats-right<")
+                        archiveOverview
+                            .gridProbe("stats-archive", area: "", edge: "=stats-right<")
+                    }
+                    .frame(minWidth: 240, maxWidth: .infinity, alignment: .leading)
                 }
                 .gridProbe("stats-sections", area: "", edge: "=stats<")
             }
@@ -76,7 +81,6 @@ struct StatisticsView: View {
                         "Other suggestions",
                         value: "\(stats.suggestedAccepted) / \(stats.suggestedCorrected)"
                     )
-                    LabeledContent("Automatic, not reviewed", value: stats.automatic.formatted())
                     LabeledContent("Renamed", value: stats.renamed.formatted())
                 }.font(.callout).monospacedDigit()
             }
